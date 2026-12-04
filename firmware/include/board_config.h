@@ -1,52 +1,80 @@
 #pragma once
 
-// Pins and hardware choices for the Tommy board (ESP32-S3).
+// The real hardware (phase 3b). Two boards, both built by the friend; every value is taken from his tested code,
+// cited next to it (firmware-ami/ = the friend's firmware folder). Items still to check on the bench are in
+// firmware/BENCH.md. Nothing in the portable core (lib/tommy_core) reads this file.
 //
-// EVERY VALUE BELOW IS À CONFIRMER: placeholders until the hardware engineer
-// confirms the schematic. Nothing in the portable core (lib/tommy_core) reads
-// this file; only the board drivers of phase 3b do.
+// Screen board: Waveshare ESP32-S3-Touch-LCD-7C. Module ESP32-S3-WROOM-2-N32R16V: 32 MB octal flash, 16 MB octal
+//   PSRAM (Tommy_Device.ino header and tests/Screen_Test_7C: "the board actually bought"; the phase 3b note said
+//   N16R8). 7" 800x480 RGB IPS panel, GT911 touch, Waveshare I/O expander (CH32V006 firmware at 0x24, not a
+//   CH422G: Screen_Test_7C.ino line 5), TF slot. Powered by USB-C: no battery, no ADC.
+// I/O board: ESP32 DevKit V1, Tommy_IO.ino v0.3 (firmware/io-board): 8x8 WS2812 panel, room lamps on relays,
+//   buzzer, MAX98357A speaker, DHT22 + fan. Its pins live in firmware/io-board/src/main.cpp.
 
-// ---- Board ----------------------------------------------------------------
-#define TOMMY_BOARD_NAME "esp32-s3-devkitc-1"  // À CONFIRMER: exact module, flash and PSRAM size
-#define TOMMY_HAS_PSRAM 1                      // À CONFIRMER
+#define TOMMY_BOARD_NAME "Waveshare ESP32-S3-Touch-LCD-7C"
+#define TOMMY_HAS_PSRAM 1
 
-// ---- LED ring (WS2812B / SK6812) ------------------------------------------
-#define TOMMY_LED_DATA_PIN 48     // À CONFIRMER
-#define TOMMY_LED_COUNT 24        // À CONFIRMER: number of LEDs on the ring
-#define TOMMY_LED_BRIGHTNESS 128  // À CONFIRMER: 0..255, limited by the power budget
+// ---- RGB panel 800x480 (Tommy_Device.ino, class LGFX) ----------------------------------------
+#define TOMMY_LCD_WIDTH 800
+#define TOMMY_LCD_HEIGHT 480
+#define TOMMY_LCD_B3 14
+#define TOMMY_LCD_B4 38
+#define TOMMY_LCD_B5 18
+#define TOMMY_LCD_B6 17
+#define TOMMY_LCD_B7 10
+#define TOMMY_LCD_G2 39
+#define TOMMY_LCD_G3 0
+#define TOMMY_LCD_G4 45
+#define TOMMY_LCD_G5 9
+#define TOMMY_LCD_G6 8
+#define TOMMY_LCD_G7 21
+#define TOMMY_LCD_R3 1
+#define TOMMY_LCD_R4 2
+#define TOMMY_LCD_R5 42
+#define TOMMY_LCD_R6 41
+#define TOMMY_LCD_R7 40
+#define TOMMY_LCD_DE 5
+#define TOMMY_LCD_VSYNC 3
+#define TOMMY_LCD_HSYNC 46
+#define TOMMY_LCD_PCLK 7
+#define TOMMY_LCD_PCLK_HZ 16000000
+#define TOMMY_LCD_PCLK_IDLE_HIGH 1  // BENCH: 0 if the picture is shifted or flickers (friend's README)
 
-// ---- Front screen (speaker side) -------------------------------------------
-#define TOMMY_FRONT_DRIVER "ST7789"  // À CONFIRMER: controller
-#define TOMMY_FRONT_WIDTH 240        // À CONFIRMER
-#define TOMMY_FRONT_HEIGHT 320       // À CONFIRMER
-#define TOMMY_FRONT_SPI_SCK 12       // À CONFIRMER
-#define TOMMY_FRONT_SPI_MOSI 11      // À CONFIRMER
-#define TOMMY_FRONT_CS 10            // À CONFIRMER
-#define TOMMY_FRONT_DC 9             // À CONFIRMER
-#define TOMMY_FRONT_RST 8            // À CONFIRMER
-#define TOMMY_FRONT_BL 7             // À CONFIRMER: backlight (PWM)
+// ---- I2C bus: touch and expander (Tommy_Device.ino, I2C_SDA / I2C_SCL / TP_INT) --------------
+#define TOMMY_I2C_SDA 47
+#define TOMMY_I2C_SCL 48
+#define TOMMY_TOUCH_INT 4
+#define TOMMY_TOUCH_ADDR 0x5D      // GT911 after reset with INT low; detected at boot
+#define TOMMY_TOUCH_ADDR_ALT 0x14
 
-// ---- Rear touchscreen (Timer side) -----------------------------------------
-#define TOMMY_REAR_DRIVER "ILI9341"  // À CONFIRMER: controller
-#define TOMMY_REAR_WIDTH 320         // À CONFIRMER
-#define TOMMY_REAR_HEIGHT 240        // À CONFIRMER
-#define TOMMY_REAR_CS 14             // À CONFIRMER (shares SCK/MOSI with the front screen?)
-#define TOMMY_REAR_DC 13             // À CONFIRMER
-#define TOMMY_REAR_RST 21            // À CONFIRMER
-#define TOMMY_REAR_BL 47             // À CONFIRMER
-#define TOMMY_TOUCH_DRIVER "FT6336U"  // À CONFIRMER: capacitive touch controller
-#define TOMMY_TOUCH_SDA 4             // À CONFIRMER (I2C)
-#define TOMMY_TOUCH_SCL 5             // À CONFIRMER (I2C)
-#define TOMMY_TOUCH_INT 6             // À CONFIRMER
-#define TOMMY_TOUCH_RST 15            // À CONFIRMER
+// ---- I/O expander (Tommy_Device.ino, EXP_* and EXIO_*; io_link.h for the terminal) -----------
+#define TOMMY_EXP_ADDR 0x24
+#define TOMMY_EXP_REG_MODE 0x02     // 16-bit little endian, 1 = output
+#define TOMMY_EXP_REG_OUT 0x03
+#define TOMMY_EXP_REG_IN 0x04
+#define TOMMY_EXP_REG_PWM 0x05      // backlight 0..255
+#define TOMMY_EXP_MODE_BITS 0x87FF  // EXIO11-14 are the terminal's isolated inputs
+#define TOMMY_EXIO_LCD_RST 0
+#define TOMMY_EXIO_TP_RST 1
+#define TOMMY_EXIO_BL 2
+#define TOMMY_EXIO_PA 3             // the board's own amplifier: kept off (sound is on the I/O board)
+#define TOMMY_EXIO_SD_CS 4
+// Wired backup to the I/O board (tommy_link.h, linkWireCode). On the I/O board (Tommy_IO.ino v0.3, the
+// reference): EXIO8 -> GPIO34, EXIO9 -> GPIO36, EXIO10 -> GPIO12. The friend's io_link.h comment said
+// GPIO26/14/4: wrong for v0.3. BENCH: check with "status" on the I/O board's serial port.
+#define TOMMY_EXIO_WIRE_B0 8
+#define TOMMY_EXIO_WIRE_B1 9
+#define TOMMY_EXIO_HEART 10
+#define TOMMY_EXIO_WIRED 1          // 0 if the three wires are not fitted
 
-// ---- Sound (I2S amplifier + speaker) -----------------------------------------
-#define TOMMY_I2S_BCLK 16  // À CONFIRMER
-#define TOMMY_I2S_LRCK 17  // À CONFIRMER
-#define TOMMY_I2S_DOUT 18  // À CONFIRMER
-#define TOMMY_AMP_SD 38    // À CONFIRMER: amplifier shutdown / enable
+// ---- TF card (Tommy_Device.ino SD_*): not used by Tommy yet; LittleFS holds the meeting ----------
+#define TOMMY_SD_MOSI 11
+#define TOMMY_SD_SCK 12
+#define TOMMY_SD_MISO 13
+#define TOMMY_SD_DUMMY_CS 6  // Waveshare's v0.3 wake sequence; real card select is expander EXIO4.
 
-// ---- Buttons and power -------------------------------------------------------
-#define TOMMY_BUTTON_MAIN 0    // À CONFIRMER: physical Start/Stop button, if any (GPIO0 is BOOT)
-#define TOMMY_BATTERY_ADC 1    // À CONFIRMER: battery voltage divider
-#define TOMMY_BATTERY_DIVIDER 2.0f  // À CONFIRMER: divider ratio
+// ---- No vibrator, no battery --------------------------------------------------------------------
+// The Timer's reminder at a signal change is one short beep on the I/O board's buzzer, only when sound is on
+// (IoLink::pulse). The board runs on USB-C: "Ready for tonight" says "mains power".
+#define TOMMY_HAS_VIBRATOR 0
+#define TOMMY_HAS_BATTERY 0

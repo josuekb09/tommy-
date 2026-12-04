@@ -135,8 +135,8 @@ class DeviceCore {
   void publish(const std::string& topic, const std::string& payload, bool retained = false);
   ItemView view(const ProgrammeItem& item, int64_t now) const;
   void load();
-  void saveState();
-  void saveProgrammes();
+  bool saveState();
+  bool saveProgrammes();
 
   Deps deps_;
   Topics topics_;

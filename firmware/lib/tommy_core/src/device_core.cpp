@@ -186,18 +186,45 @@ bool DeviceCore::press(Input input) {
   }
   if (!applyAction(current, action)) return false;
   next.push_back(action);
+
+  // Keep a rollback copy until the append-only log (and, on Stop, its queued result) is durable.
+  // The MQTT publish happens only after this write succeeds.
+  const auto oldProgramme = programme_;
+  const auto oldPending = pending_;
+  const auto oldLogs = logs_;
+  const auto oldQueue = queue_;
+  const auto oldOps = ops_;
+  const auto oldLast = last_;
+  const auto oldRehearsal = rehearsal_;
+  const auto oldRehearsalItems = rehearsalItems_;
+  const std::string oldSelected = selected_;
+  const int64_t oldSeq = seq_;
   logs_[item.id] = next;
   // Every change that leaves the speech stopped (Stop, or +10 s after Stop) sends a new result. Rehearsals send nothing.
-  if (current.state.status == Status::Stopped && item.id != kRehearsalId) finish(item, next);
+  const bool resultReady = current.state.status == Status::Stopped && item.id != kRehearsalId;
+  if (resultReady) finish(item, next);
   // A programme received during the speech is applied once nothing is being timed.
   bool swapped = false;
   if (pending_ && !busyItem()) {
     apply(std::move(*pending_));
     swapped = true;
   }
-  // The log is in flash after every action: a reboot recovers the exact time.
-  saveState();
-  if (swapped) saveProgrammes();
+  // The log and result queue are committed before the site can receive a result.
+  const bool saved = (!swapped || saveProgrammes()) && saveState();
+  if (!saved) {
+    programme_ = oldProgramme;
+    pending_ = oldPending;
+    logs_ = oldLogs;
+    queue_ = oldQueue;
+    ops_ = oldOps;
+    last_ = oldLast;
+    rehearsal_ = oldRehearsal;
+    rehearsalItems_ = oldRehearsalItems;
+    selected_ = oldSelected;
+    seq_ = oldSeq;
+    return false;
+  }
+  if (resultReady && !queue_.empty()) publish(topics_.result, queue_.back().json);
   return true;
 }
 
@@ -213,7 +240,6 @@ void DeviceCore::finish(const ProgrammeItem& item, const std::vector<Action>& lo
   QueuedResult queued{result.meetingId, result.itemId, result.seq, encodeResult(result)};
   queue_.push_back(queued);
   last_[item.id] = result;
-  publish(topics_.result, queued.json);
 }
 
 void DeviceCore::onMessage(const std::string& topic, const std::string& payload) {
@@ -237,17 +263,39 @@ void DeviceCore::onProgramme(const std::string& payload, const Reply& reply) {
   const std::optional<Programme>& latest = pending_ ? pending_ : programme_;
   if (latest && latest->meetingId == programme.meetingId) {
     // A reconnecting device receives the retained copy again: confirm, reload nothing.
-    if (programme.rev == latest->rev) return reply(encodeMeetingLoaded(programme.meetingId, programme.rev));
+    if (programme.rev == latest->rev) {
+      if (saveProgrammes() && saveState()) reply(encodeMeetingLoaded(programme.meetingId, programme.rev));
+      return;
+    }
     if (programme.rev < latest->rev) return reply(encodeError(ErrorCode::StaleRev, "", check.meetingId, check.rev));
   }
   const std::string meetingId = programme.meetingId;
   const int64_t rev = programme.rev;
+  const auto oldProgramme = programme_;
+  const auto oldPending = pending_;
+  const auto oldLogs = logs_;
+  const auto oldOps = ops_;
+  const auto oldLast = last_;
+  const auto oldRehearsal = rehearsal_;
+  const auto oldRehearsalItems = rehearsalItems_;
+  const std::string oldSelected = selected_;
+  const auto oldReceivedAt = receivedAt_;
   // Never swap the programme during a speech: keep it, apply it after Stop.
   if (busyItem()) pending_ = std::move(programme);
   else apply(std::move(programme));
   receivedAt_ = deps_.clock.nowMs();
-  saveProgrammes();
-  saveState();
+  if (!saveProgrammes() || !saveState()) {
+    programme_ = oldProgramme;
+    pending_ = oldPending;
+    logs_ = oldLogs;
+    ops_ = oldOps;
+    last_ = oldLast;
+    rehearsal_ = oldRehearsal;
+    rehearsalItems_ = oldRehearsalItems;
+    selected_ = oldSelected;
+    receivedAt_ = oldReceivedAt;
+    return;  // no meeting_loaded until the programme is safely on flash
+  }
   // Stored in flash: acknowledged, even when it waits for the speech to end.
   reply(encodeMeetingLoaded(meetingId, rev));
 }
@@ -308,13 +356,23 @@ void DeviceCore::applyOp(const AgendaOp& op) {
 }
 
 bool DeviceCore::record(AgendaOp op) {
+  const Programme oldProgramme = *programme_;
+  const auto oldOps = ops_;
+  const auto oldOutbox = outbox_;
+  const int64_t oldSeq = seq_;
   op.meetingId = programme_->meetingId;
   op.seq = ++seq_;
   applyOp(op);
   ops_.push_back(op);
   outbox_.push_back(op);
+  if (!saveState()) {
+    programme_ = oldProgramme;
+    ops_ = oldOps;
+    outbox_ = oldOutbox;
+    seq_ = oldSeq;
+    return false;
+  }
   publish(topics_.event, encodeAgendaEvent(op));
-  saveState();
   return true;
 }
 
@@ -570,7 +628,7 @@ void DeviceCore::load() {
   }
 }
 
-void DeviceCore::saveState() {
+bool DeviceCore::saveState() {
   JsonDocument doc;
   JsonArray tokens = doc["tokens"].to<JsonArray>();
   for (const std::string& t : tokens_) tokens.add(t);
@@ -596,14 +654,15 @@ void DeviceCore::saveState() {
   if (rehearsal_) doc["rehearsal"] = presetName(*rehearsal_);
   std::string out;
   serializeJson(doc, out);
-  deps_.storage.write(kStateKey, out);
+  return deps_.storage.write(kStateKey, out);
 }
 
-void DeviceCore::saveProgrammes() {
-  if (programme_) deps_.storage.write(kMeetingKey, programme_->json);
-  else deps_.storage.remove(kMeetingKey);
-  if (pending_) deps_.storage.write(kPendingKey, pending_->json);
-  else deps_.storage.remove(kPendingKey);
+bool DeviceCore::saveProgrammes() {
+  const auto store = [this](const char* key, const std::optional<Programme>& programme) {
+    if (programme) return deps_.storage.write(key, programme->json);
+    return !deps_.storage.read(key).has_value() || deps_.storage.remove(key);
+  };
+  return store(kMeetingKey, programme_) && store(kPendingKey, pending_);
 }
 
 }  // namespace tommy
