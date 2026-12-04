@@ -219,3 +219,12 @@ describe("wall clock", () => {
     expect([clock(), clock(), clock(), clock()]).toEqual([1_000, 2_000, 2_000, 2_500])
   })
 })
+
+describe("phase 4: a speaker skipped on Tommy", () => {
+  it("says so in the report and in the award reason, instead of Not timed", () => {
+    const skipped = meeting(["prepared_speeches", [item("s1", "Speaker", "Ada", { skipped: true }), item("s2", "Speaker", "Ben")]])
+    const lines = buildReport(skipped, [], rules).groups.flatMap(group => group.lines)
+    expect(lines.find(line => line.name === "Ada")).toMatchObject({ statusLabel: "Skipped on Tommy", award: { eligible: false, reason: "Skipped on Tommy." } })
+    expect(lines.find(line => line.name === "Ben")?.statusLabel).toBe("Not timed")
+  })
+})

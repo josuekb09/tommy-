@@ -4,9 +4,10 @@ import { command, topicsFor, type PairedDevice } from "../cloud/devices"
 import { buildDraft, draftToSegments } from "../engine/import/build"
 import { pinelandsSample } from "../engine/import/samples"
 import { defaultRules } from "../engine/profiles"
-import { DeviceLink, sendStateText } from "./link"
+import { DeviceLink, lightText, sendStateText } from "./link"
 import { pairWithDevice } from "./pairing"
-import type { DeviceResult, ImportOutcome } from "./protocol"
+import { decodeResults, parseImportQuery, parsePairQuery } from "./qr-links"
+import type { AgendaEvent, DeviceResult, ImportOutcome } from "./protocol"
 import { FakeDevice } from "./simulator"
 import { createMemoryHub, createRouter, type KeyValue } from "./transport"
 
@@ -46,6 +47,7 @@ async function world(options: { deviceOnline?: boolean } = {}) {
   const imported: DeviceResult[] = []
   let outcome: ImportOutcome = { kind: "saved", record: undefined as never, agrees: true }
   const siteStore = memory()
+  const agenda: AgendaEvent[] = []
   const makeLink = (paired: PairedDevice) =>
     new DeviceLink({
       router: siteRouter,
@@ -57,6 +59,10 @@ async function world(options: { deviceOnline?: boolean } = {}) {
         imported.push(result)
         return outcome
       },
+      applyAgenda: async event => {
+        agenda.push(event)
+        return event.itemId !== "unknown"
+      },
     })
   return {
     hub,
@@ -65,6 +71,7 @@ async function world(options: { deviceOnline?: boolean } = {}) {
     siteRouter,
     startDevice,
     imported,
+    agenda,
     makeLink,
     setOutcome: (next: ImportOutcome) => (outcome = next),
     advance: (ms: number) => (now += ms),
@@ -281,5 +288,123 @@ describe("results", () => {
     w.siteRouter.publish(topicsFor("tommy-01").cmd, command(token, "ping"))
     await flush()
     expect(events).toEqual(['{"ev":"pong"}'])
+  })
+})
+
+describe("phase 4: pairing by QR code", () => {
+  it("the device's QR link carries the code and the id; the site pairs with exactly that Tommy", async () => {
+    const other = await world()
+    expect(await pairWithDevice(other.siteRouter, "482913", { browserName: "x", now: () => 0, settleMs: 0, expectedId: "tommy-02" })).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/another Tommy/),
+    })
+    const w = await world()
+    const link = parsePairQuery(new URLSearchParams(w.device.pairLink()!.split("?")[1]))
+    expect(link).toEqual({ code: "482913", id: "tommy-01" })
+    expect(await pairWithDevice(w.siteRouter, link!.code, { browserName: "x", now: () => 0, settleMs: 0, expectedId: link!.id })).toMatchObject({ ok: true })
+    expect(w.device.pairLink()).toBeUndefined() // paired: no code, no QR code
+  })
+})
+
+describe("phase 4: changes made on Tommy", () => {
+  it("skip, move and + Guest reach the site and are acknowledged; Tommy stops resending them", async () => {
+    const w = await pairedWorld()
+    const meeting = pinelands()
+    meeting.segments.push({ id: "tt", kind: "table_topics", items: [] })
+    w.link.sendMeeting({ meeting, rules: defaultRules })
+    await flush()
+    const speakers = w.device.programme!.items.filter(i => i.role === "Speaker")
+    expect(w.device.skip(speakers[0].id)).toBe(true)
+    expect(w.device.skip(speakers[0].id)).toBe(false) // already skipped
+    expect(w.device.moveLater(speakers[1].id)).toBe(true)
+    const guest = w.device.addGuest()
+    await flush()
+    expect(w.agenda.map(e => e.op)).toEqual(["skip", "move", "guest"])
+    expect(w.agenda[2]).toMatchObject({ itemId: guest, name: expect.stringMatching(/^Guest \d+$/) })
+    expect(w.device.outbox).toEqual([])
+    expect(w.device.items().find(i => i.id === speakers[0].id)?.skipped).toBe(true)
+    // A skipped speaker cannot be timed.
+    w.device.select(speakers[0].id)
+    expect(w.device.press("start")).toBe(false)
+  })
+
+  it("while the site is away, changes wait in the outbox and are resent on reconnect", async () => {
+    const w = await pairedWorld()
+    w.link.sendMeeting({ meeting: pinelands(), rules: defaultRules })
+    await flush()
+    w.link.close()
+    w.device.skip(w.device.programme!.items[0].id)
+    await flush()
+    expect(w.device.outbox).toHaveLength(1)
+    w.link.start()
+    w.deviceRouter.transport.close()
+    w.deviceRouter.transport.connect()
+    await flush()
+    expect(w.device.outbox).toEqual([])
+  })
+})
+
+describe("phase 4: the device before and during the meeting", () => {
+  it("connection light: blue while waiting, one white turn when the programme arrives, never during a speech", async () => {
+    const w = await pairedWorld()
+    expect(w.device.connectionLight(true)).toBe("waiting")
+    expect(w.device.connectionLight(false)).toBe("off")
+    w.link.sendMeeting({ meeting: pinelands(), rules: defaultRules, title: "Pinelands" })
+    await flush()
+    expect(w.device.connectionLight(true)).toBe("received")
+    expect(w.device.welcome()).toBe("Good evening · Pinelands · 3 speakers · Ready")
+    w.advance(3000)
+    expect(w.device.connectionLight(true)).toBe("off")
+    w.device.press("start")
+    expect(w.device.connectionLight(true)).toBe("off")
+    expect(lightText("online", w.link.sendState)).toMatch(/white/)
+    expect(lightText("online", { kind: "idle" })).toMatch(/blue/)
+    expect(lightText("offline", { kind: "idle" })).toBeUndefined()
+  })
+
+  it("Ready for tonight: LED test green, amber, red, then the state in words; not during a speech", async () => {
+    const w = await pairedWorld()
+    expect(w.device.readyCheck(true)).toBeUndefined()
+    expect(w.device.startReadyCheck()).toBe(true)
+    const leds = [0, 1000, 2000, 3000].map(step => {
+      if (step) w.advance(1000)
+      return w.device.readyCheck(true)?.led
+    })
+    expect(leds).toEqual(["green", "amber", "red", undefined])
+    expect(w.device.readyCheck(true)?.lines).toEqual(["Battery: mains power (simulator)", "Wi-Fi: connected", "Programme: none yet"])
+  })
+
+  it("rehearsal without a programme: preset range, nothing sent to the site; gone once a programme arrives", async () => {
+    const w = await pairedWorld()
+    expect(w.device.startRehearsal("5-7")).toBe(true)
+    expect(w.device.items()).toEqual([expect.objectContaining({ id: "rehearsal", range: "5:00 to 7:00" })])
+    w.device.press("start")
+    w.advance(280_000)
+    expect(w.device.items()[0].next).toEqual({ signal: "green", inMs: 20_000 })
+    w.device.press("stop")
+    await flush()
+    expect(w.imported).toEqual([])
+    expect(w.device.queue).toEqual([])
+    w.link.sendMeeting({ meeting: pinelands(), rules: defaultRules })
+    await flush()
+    expect(w.device.rehearsal).toBeUndefined()
+    expect(w.device.startRehearsal("1-2")).toBe(false)
+  })
+
+  it("results by QR code: the links decode to exactly the results Tommy sent", async () => {
+    const w = await pairedWorld()
+    w.link.sendMeeting({ meeting: pinelands(), rules: defaultRules })
+    await flush()
+    for (const item of w.device.programme!.items.filter(i => i.role === "Speaker").slice(0, 2)) {
+      w.device.select(item.id)
+      w.device.press("start")
+      w.advance(301_000)
+      w.device.press("stop")
+    }
+    await flush()
+    const links = await w.device.resultsLinks()
+    expect(links[0]).toMatch(/^https:\/\/tommy-21n\.pages\.dev\/#\/import\?d=/)
+    const decoded = await decodeResults(links.map(link => parseImportQuery(new URLSearchParams(link.split("?")[1]))!))
+    expect(decoded?.results).toEqual(w.imported)
   })
 })

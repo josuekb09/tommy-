@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { MqttClient, type MqttStatus } from "../cloud/mqtt"
 import { brokerUrl, command, loadBroker, loadDevices, saveDevices, topicsFor, type PairedDevice } from "../cloud/devices"
 import { DeviceLink, type DeviceStatus, type SendState } from "../device/link"
+import { sendByCable, type SerialPortLike } from "../device/cable"
 import type { DeviceResult, ImportOutcome } from "../device/protocol"
 import { browserBus, createRouter, type Router, type Transport } from "../device/transport"
 import { clock, repo } from "./runtime"
@@ -60,6 +61,8 @@ type DeviceContextValue = {
   deviceStatus: DeviceStatus
   /** Sends the current meeting to the paired Tommy. */
   send: () => void
+  /** Plan B: the programme over Tommy's USB cable (Web Serial). Only when cableSupported(). */
+  sendByCable: () => Promise<void>
   reconnect: (choice?: TransportChoice) => void
   addDevice: (device: PairedDevice) => void
   removeDevice: (device: PairedDevice) => void
@@ -76,6 +79,7 @@ const absent: DeviceContextValue = {
   sendState: { kind: "idle" },
   deviceStatus: "unknown",
   send: () => {},
+  sendByCable: async () => {},
   reconnect: () => {},
   addDevice: () => {},
   removeDevice: () => {},
@@ -135,6 +139,7 @@ export function DeviceProvider({
             store: localStorage,
             now: clock,
             importResult: (result, deviceId, receivedAt) => repo.records.importDeviceResult(result, deviceId, receivedAt),
+            applyAgenda: event => repo.meetings.applyDeviceAgenda(event),
           })
         : undefined,
     [router, device],
@@ -156,6 +161,21 @@ export function DeviceProvider({
     if (!link || !current?.meeting) return
     link.sendMeeting({ meeting: current.meeting, rules: current.rules, clubProfiles: current.clubProfiles, title: current.club?.name })
   }, [link])
+  const sendCable = useCallback(async () => {
+    const current = dataRef.current
+    if (!link || !current?.meeting) return
+    const serial = (navigator as Navigator & { serial?: { requestPort(): Promise<SerialPortLike> } }).serial
+    if (!serial) return
+    let port: SerialPortLike
+    try {
+      port = await serial.requestPort()
+    } catch {
+      return // the Timer closed the port chooser
+    }
+    const prepared = link.prepare({ meeting: current.meeting, rules: current.rules, clubProfiles: current.clubProfiles, title: current.club?.name })
+    if (!prepared.ok) return void link.cableOutcome(prepared)
+    link.cableOutcome(await sendByCable(port, prepared.json, prepared))
+  }, [link])
   const shown: { status: MqttStatus | "none"; error: string } = !router
     ? { status: "none", error: "" }
     : status.router === router
@@ -173,6 +193,7 @@ export function DeviceProvider({
       sendState: link?.sendState ?? { kind: "idle" },
       deviceStatus: link?.deviceStatus ?? "unknown",
       send,
+      sendByCable: sendCable,
       reconnect: next => {
         if (next) {
           saveTransportChoice(next)
@@ -194,7 +215,7 @@ export function DeviceProvider({
     }),
     // link.sendState changes are picked up through the tick above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [router, shown.status, shown.error, choice, devices, device, link, send, link?.sendState, link?.deviceStatus],
+    [router, shown.status, shown.error, choice, devices, device, link, send, sendCable, link?.sendState, link?.deviceStatus],
   )
   return <DeviceContext.Provider value={value}>{children}</DeviceContext.Provider>
 }

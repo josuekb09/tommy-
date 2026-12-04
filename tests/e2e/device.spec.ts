@@ -54,7 +54,7 @@ test("scan → send to Tommy → time on the simulator → the time is in the re
 
   // 4. On Tommy: the queue, Start, the signals (word + icon + colour), Stop.
   const queue = device.getByRole("region", { name: "Queue" })
-  await expect(queue.getByRole("button")).toHaveCount(4)
+  await expect(queue.getByRole("listitem")).toHaveCount(4)
   await queue.getByRole("button", { name: /^Ben Byte/ }).click()
   await device.getByRole("button", { name: "Start" }).click()
   const front = device.locator(".sim-front")

@@ -30,7 +30,15 @@ export function waitFor<T>(start: (done: (value: T) => void) => () => void, ms: 
 export async function pairWithDevice(
   router: Router,
   input: string,
-  options: { browserName: string; now: () => number; announceMs?: number; answerMs?: number; settleMs?: number },
+  options: {
+    browserName: string
+    now: () => number
+    /** From a QR link: the device the code must belong to. */
+    expectedId?: string
+    announceMs?: number
+    answerMs?: number
+    settleMs?: number
+  },
 ): Promise<PairOutcome> {
   const code = pairCode(input)
   if (!code) return { ok: false, reason: "The code has 6 digits. You find it on Tommy's screen." }
@@ -44,6 +52,8 @@ export async function pairWithDevice(
     options.announceMs ?? 8_000,
   )
   if (!announce) return { ok: false, reason: "No Tommy is showing this code. Check the code on Tommy's screen." }
+  if (options.expectedId && announce.id !== options.expectedId)
+    return { ok: false, reason: "This code belongs to another Tommy. Scan the QR code again, or type the code on Tommy's screen." }
   const token = newToken()
   const topics = topicsFor(announce.id)
   const answer = await waitFor<string>(done => {

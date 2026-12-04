@@ -50,3 +50,21 @@ export function qualifyingWindow(profile: TimingProfile, rule: WithinRule) {
 
 const order: Signal[] = ["none", "green", "amber", "red", "overtime", "disqualified"]
 export const signalRank = (signal: Signal) => order.indexOf(signal)
+
+/**
+ * The next signal a running speech will reach, and in how long: "amber in 0:20"
+ * on the Timer's screen only (never the speaker's). Undefined after the last one.
+ */
+export function nextSignal(elapsedMs: number, profile: TimingProfile): { signal: Signal; inMs: number } | undefined {
+  const current = signalAt(elapsedMs, profile)
+  const s = (seconds: number) => seconds * 1000
+  const limit = s(profile.red + profile.graceSeconds) + 1
+  const red = profile.redAt === "exceed" ? s(profile.red) + 1 : s(profile.red)
+  const candidates = profile.redOnly ? [red, limit] : [s(profile.green), s(profile.amber), red, limit]
+  for (const at of candidates) {
+    if (at <= elapsedMs) continue
+    const signal = signalAt(at, profile)
+    if (signalRank(signal) > signalRank(current)) return { signal, inMs: at - elapsedMs }
+  }
+  return undefined
+}

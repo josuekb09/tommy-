@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Cpu, Link2, MonitorSmartphone, Trash2 } from "lucide-react"
 import { browserName, cleanHost, isValidHost, loadBroker, saveBroker } from "../../cloud/devices"
 import { pairWithDevice } from "../../device/pairing"
@@ -9,7 +9,18 @@ import { clock } from "../runtime"
 const deviceStatusText = { online: "Online", offline: "Offline", unknown: "Status unknown" } as const
 
 /** Connect to the broker, pair a Tommy, see its state. The broker login stays in this browser. */
-export function DeviceScreen({ readOnly, notify }: { readOnly: boolean; notify: Notify }) {
+export function DeviceScreen({
+  readOnly,
+  notify,
+  pairLink,
+  paired,
+}: {
+  readOnly: boolean
+  notify: Notify
+  /** Opened from the QR code on Tommy (#/pair?code=…&id=…): pairs by itself once connected. */
+  pairLink?: { code: string; id: string }
+  paired?: () => void
+}) {
   const device = useDevice()
   const saved = loadBroker()
   const [choice, setChoice] = useState<TransportChoice>(device.choice)
@@ -17,7 +28,7 @@ export function DeviceScreen({ readOnly, notify }: { readOnly: boolean; notify: 
   const [username, setUsername] = useState(saved?.username ?? "")
   const [password, setPassword] = useState(saved?.password ?? "")
   const [problem, setProblem] = useState("")
-  const [code, setCode] = useState("")
+  const [code, setCode] = useState(pairLink?.code ?? "")
   const [pairing, setPairing] = useState(false)
   const [pairProblem, setPairProblem] = useState("")
 
@@ -33,18 +44,30 @@ export function DeviceScreen({ readOnly, notify }: { readOnly: boolean; notify: 
     device.reconnect(choice)
   }
 
-  const pair = async (event: FormEvent) => {
-    event.preventDefault()
+  const runPairing = async (typed: string, expectedId?: string) => {
     if (!device.router) return setPairProblem("Connect first.")
     setPairing(true)
     setPairProblem("")
-    const outcome = await pairWithDevice(device.router, code, { browserName: browserName(navigator.userAgent), now: clock })
+    const outcome = await pairWithDevice(device.router, typed, { browserName: browserName(navigator.userAgent), now: clock, expectedId })
     setPairing(false)
     if (!outcome.ok) return setPairProblem(outcome.reason)
     device.addDevice(outcome.device)
     setCode("")
     notify(`${outcome.device.name} is paired with this browser`)
+    paired?.()
   }
+  const pair = (event: FormEvent) => {
+    event.preventDefault()
+    void runPairing(code)
+  }
+
+  // From the QR code: pair once, as soon as the connection is up.
+  const autoPaired = useRef(false)
+  useEffect(() => {
+    if (!pairLink || autoPaired.current || readOnly || device.status !== "connected") return
+    autoPaired.current = true
+    void runPairing(pairLink.code, pairLink.id)
+  })
 
   return (
     <section className="screen device-screen">
@@ -109,6 +132,15 @@ export function DeviceScreen({ readOnly, notify }: { readOnly: boolean; notify: 
 
       <form className="settings-card" onSubmit={pair} aria-labelledby="pair-heading">
         <h2 id="pair-heading">Pair a Tommy</h2>
+        {pairLink && (
+          <p role="status" className="device-note">
+            {device.status === "connected"
+              ? pairing
+                ? `Pairing with ${pairLink.id}…`
+                : `QR code from ${pairLink.id}.`
+              : "Pairing finishes by itself once this browser is connected. Set up the connection above."}
+          </p>
+        )}
         <label>
           Code on Tommy&apos;s screen
           <input

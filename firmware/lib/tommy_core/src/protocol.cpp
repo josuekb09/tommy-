@@ -253,6 +253,10 @@ std::optional<Command> parseCommand(const std::string& payload) {
     command.kind = Command::Kind::Unpair;
   } else if (cmd == "ping") {
     command.kind = Command::Kind::Ping;
+  } else if (cmd == "agenda_ack") {
+    command.kind = Command::Kind::AgendaAck;
+    command.meetingId = optionalString(val["meetingId"]);
+    command.seq = jsInteger(val["seq"]);
   } else if (cmd == "result_ack") {
     command.kind = Command::Kind::ResultAck;
     command.meetingId = optionalString(val["meetingId"]);
@@ -339,6 +343,45 @@ std::string encodeResult(const DeviceResult& r) {
   doc["seq"] = r.seq;
   doc["clock"] = r.epochClock ? "epoch" : "device";
   return serialize(doc);
+}
+
+std::optional<DeviceResult> parseDeviceResult(const std::string& json) {
+  JsonDocument doc;
+  if (deserializeJson(doc, json) != DeserializationError::Ok) return std::nullopt;
+  DeviceResult r;
+  r.meetingId = doc["meetingId"] | "";
+  r.itemId = doc["itemId"] | "";
+  for (JsonVariantConst a : doc["actions"].as<JsonArrayConst>()) {
+    const std::optional<ActionType> type = parseActionType(a["type"] | "");
+    if (!type) return std::nullopt;
+    r.actions.push_back(Action{*type, a["at"] | int64_t{0}, a["ms"] | int64_t{0}, a["reason"] | ""});
+  }
+  r.elapsedMs = doc["elapsedMs"] | int64_t{0};
+  r.signalReached = parseSignal(doc["signalReached"] | "none").value_or(Signal::None);
+  r.seq = doc["seq"] | int64_t{0};
+  r.epochClock = std::string(doc["clock"] | "epoch") != "device";
+  if (r.itemId.empty() || r.actions.empty()) return std::nullopt;
+  return r;
+}
+
+std::string encodeAgendaEvent(const AgendaOp& op) {
+  JsonDocument doc;
+  doc["ev"] = "agenda";
+  doc["meetingId"] = op.meetingId;
+  doc["seq"] = op.seq;
+  doc["op"] = op.op;
+  doc["itemId"] = op.itemId;
+  if (op.op == "move") doc["after"] = op.after;
+  if (op.op == "guest") doc["name"] = op.name;
+  return serialize(doc);
+}
+
+std::optional<AgendaOp> parseAgendaEvent(const std::string& json) {
+  JsonDocument doc;
+  if (deserializeJson(doc, json) != DeserializationError::Ok) return std::nullopt;
+  AgendaOp op{doc["op"] | "", doc["meetingId"] | "", doc["seq"] | int64_t{0}, doc["itemId"] | "", doc["after"] | "", doc["name"] | ""};
+  if (op.op.empty() || op.itemId.empty()) return std::nullopt;
+  return op;
 }
 
 }  // namespace tommy

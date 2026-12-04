@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ClipboardList, Clock3, ListOrdered, Settings2 } from "lucide-react"
-import { useAppData, useRoute, useWriterLock, type Route } from "./hooks"
+import { routeQuery, useAppData, useRoute, useWriterLock, type Route } from "./hooks"
 import { MeetingScreen } from "./screens/MeetingScreen"
 import { PrintLog } from "./screens/PrintLog"
 import { ReportScreen } from "./screens/ReportScreen"
@@ -9,6 +9,8 @@ import { TimerScreen } from "./screens/TimerScreen"
 import { SpeakerView } from "./screens/SpeakerView"
 import { DeviceScreen } from "./screens/DeviceScreen"
 import { SimulatorScreen } from "./screens/SimulatorScreen"
+import { ImportScreen } from "./screens/ImportScreen"
+import { parsePairQuery } from "../device/qr-links"
 import { DeviceProvider } from "./device"
 import { orderedItems, personLabel } from "../engine/agenda"
 import type { DeviceResult, ImportOutcome } from "../device/protocol"
@@ -116,10 +118,13 @@ function TimerApp({ route, go }: { route: Route; go: (route: Route) => void }) {
         {route === "report" && <ReportScreen data={ready} notify={notify} openPrint={() => go("print")} />}
         {route === "settings" && <SettingsScreen data={ready} readOnly={readOnly} notify={notify} openDevice={() => go("device")} />}
         {route === "device" && <DeviceScreen readOnly={readOnly} notify={notify} />}
+        {route === "pair" && <DeviceScreen readOnly={readOnly} notify={notify} pairLink={parsePairQuery(routeQuery())} paired={() => go("device")} />}
+        {route === "import" && <ImportScreen readOnly={readOnly} notify={notify} openReport={() => go("report")} />}
         <nav className="bottom-nav" aria-label="Primary navigation">
           {navigation.map(({ route: target, label, Icon }) => {
             // The Device page is part of Settings.
-            const current = route === target || (route === "device" && target === "settings")
+            const current =
+              route === target || ((route === "device" || route === "pair") && target === "settings") || (route === "import" && target === "report")
             return (
               <button key={target} className={current ? "active" : ""} aria-current={current ? "page" : undefined} onClick={() => go(target)}>
                 <Icon size={20} aria-hidden="true" />

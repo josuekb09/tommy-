@@ -48,7 +48,8 @@ src/storage/   db.ts (Dexie schema, incl. the local-only importLog), repository.
 src/cloud/     mqtt.ts (dependency-free MQTT 3.1.1 over WebSocket), devices.ts (broker login + paired devices in
                localStorage, 6-digit pairing, tokens, topics, command())
 src/device/    protocol.ts (device link v1: programme/event/result schemas, programmeFromMeeting, recordFromResult;
-               see docs/DEVICE_PROTOCOL.md)
+               see docs/DEVICE_PROTOCOL.md), link.ts (site side), simulator.ts (FakeDevice for #/simulator),
+               qr-links.ts (pairing and results QR links), agenda-ops.ts (skip/move/guest from Tommy), cable.ts (Web Serial)
 src/ui/        App.tsx (shell + hash routes), hooks.ts, components.tsx, runtime.ts (db, repo, clock),
                timers.ts (one engine timer per agenda item), signals.tsx (label, icon, pattern per signal),
                people.tsx (PersonField, MembersCard), timing-field.tsx (typed agenda time + live preview),

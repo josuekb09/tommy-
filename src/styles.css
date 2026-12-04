@@ -3070,3 +3070,67 @@ html[data-theme="dark"] .review-row.flagged {
   font-weight: 800;
   letter-spacing: 0.06em;
 }
+
+/* Phase 4 on the simulator: QR codes, connection light, welcome, ready check, agenda changes. */
+.qr-code {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.sim-light {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+.sim-light.light-waiting {
+  color: var(--blue, #2563eb);
+}
+.sim-welcome {
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.sim-tools,
+.sim-agenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sim-agenda {
+  margin-top: 8px;
+}
+.sim-check,
+.sim-results {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.sim-check ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.sim-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.sim-results figure {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.sim-skipped b {
+  text-decoration: line-through;
+}
+.sim-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-weight: 600;
+}

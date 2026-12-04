@@ -102,8 +102,10 @@ function lineFor(item: AgendaItem, record: TimedRecord | undefined, rules: Pick<
     return {
       ...base,
       status: lineStatus,
-      statusLabel: statusLabels[lineStatus],
-      ...(category && { award: { category, eligible: false, reason: lineStatus === "in_progress" ? "Still timing." : "Not timed." } }),
+      statusLabel: lineStatus === "not_timed" && item.skipped ? "Skipped on Tommy" : statusLabels[lineStatus],
+      ...(category && {
+        award: { category, eligible: false, reason: lineStatus === "in_progress" ? "Still timing." : item.skipped ? "Skipped on Tommy." : "Not timed." },
+      }),
     }
   }
   const result = resultFor(record.elapsedMs, item.timing, rules.withinRule)

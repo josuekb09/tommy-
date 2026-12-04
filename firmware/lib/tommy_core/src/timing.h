@@ -81,6 +81,13 @@ struct Window {
 };
 Window qualifyingWindow(const Profile& profile, WithinRule rule);
 
+struct NextSignal {
+  Signal signal;
+  int64_t inMs;
+};
+/** The next signal a running speech will reach and in how long ("amber in 0:20", Timer's screen only). */
+std::optional<NextSignal> nextSignal(int64_t elapsedMs, const Profile& profile);
+
 /** none < green < amber < red < overtime < disqualified */
 int signalRank(Signal signal);
 

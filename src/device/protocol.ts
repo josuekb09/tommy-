@@ -76,12 +76,32 @@ export const programmeSchema = z.object({
 })
 export type Programme = z.infer<typeof programmeSchema>
 
+/**
+ * A change made on Tommy during the meeting (DEVICE_PROTOCOL.md, "Agenda changes"):
+ * skip a speaker, move one, or add a Table Topics guest. Resent until agenda_ack.
+ */
+function agendaEventSchema() {
+  return z.object({
+    ev: z.literal("agenda"),
+    meetingId: z.string().min(1).max(64),
+    seq: z.number().int().min(0),
+    op: z.enum(["skip", "move", "guest"]),
+    itemId: z.string().min(1).max(64),
+    /** move: the item it now follows; null puts it first in its segment. */
+    after: z.string().max(64).nullable().optional(),
+    /** guest: the name shown on Tommy ("Guest 2"). */
+    name: z.string().max(80).optional(),
+  })
+}
+export type AgendaEvent = z.infer<ReturnType<typeof agendaEventSchema>>
+
 export const deviceEventSchema = z.discriminatedUnion("ev", [
   z.object({ ev: z.literal("meeting_loaded"), meetingId: z.string(), rev: z.number().int() }),
   z.object({ ev: z.literal("error"), code: z.string(), message: z.string().optional(), meetingId: z.string().optional(), rev: z.number().int().optional() }),
   z.object({ ev: z.literal("paired"), token: z.string() }),
   z.object({ ev: z.literal("pairFailed"), token: z.string() }),
   z.object({ ev: z.literal("pong") }),
+  agendaEventSchema(),
 ])
 export type DeviceEvent = z.infer<typeof deviceEventSchema>
 

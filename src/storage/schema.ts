@@ -38,6 +38,7 @@ const item = z.object({
   event: z.string().optional(),
   plannedStart: z.string().optional(),
   note: z.string().optional(),
+  skipped: z.literal(true).optional(),
 })
 const segment = z.object({
   id: z.string(),
