@@ -123,7 +123,8 @@ function TimerApp({ route, go }: { route: Route; go: (route: Route) => void }) {
         <nav className="bottom-nav" aria-label="Primary navigation">
           {navigation.map(({ route: target, label, Icon }) => {
             // The Device page is part of Settings.
-            const current = route === target || ((route === "device" || route === "pair") && target === "settings") || (route === "import" && target === "report")
+            const current =
+              route === target || ((route === "device" || route === "pair") && target === "settings") || (route === "import" && target === "report")
             return (
               <button key={target} className={current ? "active" : ""} aria-current={current ? "page" : undefined} onClick={() => go(target)}>
                 <Icon size={20} aria-hidden="true" />

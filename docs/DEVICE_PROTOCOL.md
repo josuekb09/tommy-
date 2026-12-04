@@ -117,6 +117,39 @@ On connecting, the device sets its last will to `"offline"`, retained, on `tommy
 | `unpair` | none | forget this token |
 | `ping` | none | answers `{ "ev": "pong" }` |
 | `result_ack` | `{ meetingId, itemId, seq }` | remove that result from the flash queue |
+| `agenda_ack` | `{ meetingId, seq }` | remove that agenda change from the outbox |
+
+## Agenda changes made on Tommy (`tommy/<id>/event`)
+
+On the device, the Timer can skip an absent speaker, move a speaker one place later, or add a Table Topics guest ("+ Guest"). Each change is applied on the device at once and sent as an event:
+
+`{ "ev": "agenda", meetingId, seq, op: "skip" | "move" | "guest", itemId, after?, name? }`
+
+- `skip`: the item is marked `skipped` in the meeting. It cannot be timed on Tommy, and the report says "Skipped on Tommy".
+- `move`: the item goes right after `after` in its segment (`null` = first).
+- `guest`: a new Table Topics item with id `itemId`, name `name` ("Guest 1", …), and the meeting's Table Topics timing.
+
+`seq` shares the counter of results. The device keeps each change in an outbox and resends it on every reconnect until the site answers `agenda_ack`. Applying a change is idempotent, so a resent change does nothing more. A new rev of the same meeting does not undo the changes: the device re-applies them until the site's programme includes them.
+
+## QR codes
+
+Both are links to the site, so any phone camera opens them.
+
+- **Pairing:** `https://<site>/#/pair?code=<6 digits>&id=<device id>`. The site pairs by itself once connected, and refuses a code announced by another device id. Typing the code stays available.
+- **Results**, for a phone without a broker connection: `https://<site>/#/import?d=<data>&p=<i>-<n>&k=<key>`.
+  - `data` is the compact JSON `{ v: 1, i: deviceId, m: meetingId, r: [[itemId, seq, clock (1 epoch, 0 device), signal letter, [[action letter, at, ms?, reason?], …]], …] }`. The first `at` is absolute and the next ones are gaps.
+  - It is compressed with raw deflate and encoded as base64url. It is split into parts of at most 200 characters, numbered `p=i-n`.
+  - `k` is FNV-1a (32 bits, base 36) of the whole data, which checks the joined parts.
+  - The site stores the parts until it has them all, then imports each result exactly as a broker result (deduplicated) and opens the report.
+- Golden vector: the firmware test `test_comfort` prints `QR_SAMPLE`, and `src/device/qr-links.test.ts` decodes the same link.
+
+## By cable (plan B without internet)
+
+The site's "Send by cable" button (Web Serial, Chrome and Edge only; hidden elsewhere) writes the same programme JSON as one line, at 115200 baud. The device checks it exactly as over the broker (`v`, `tok`, `rev`) and writes back the same `meeting_loaded` or `error` event as one line. Other lines (boot logs) are ignored.
+
+## Connection lights
+
+Only when no speech is being timed: blue breathing while the device is online and waits for a programme, and one white turn (3 s) when a programme arrives. The site shows the same state in words on the Meeting screen.
 
 ## Versioning
 
