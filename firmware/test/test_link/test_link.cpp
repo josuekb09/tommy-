@@ -190,7 +190,7 @@ void test_connection_light_only_outside_speeches() {
 void test_wires_carry_the_colour_and_a_heartbeat() {
   FakeTransport t;
   IoLink link("tommy-01", t);
-  running(link, T0, 400000);  // red
+  running(link, T0, 420000);  // red
   for (int64_t ms = 0; ms <= 1000; ms += 50) link.tick(T0 + ms);
   TEST_ASSERT_EQUAL(3, t.wire);
   TEST_ASSERT_GREATER_OR_EQUAL(4, t.beats);

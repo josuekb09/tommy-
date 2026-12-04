@@ -226,12 +226,12 @@ void test_failed_flash_write_does_not_ack_a_programme_or_publish_a_result() {
   TEST_ASSERT_EQUAL_INT64(2, w.device->programme()->rev);
   TEST_ASSERT_TRUE(w.lastEvent().find("\"rev\":2") != std::string::npos);
 
-  w.device->select("toasted-7");
+  w.device->select("pinelands-7");
   TEST_ASSERT_TRUE(w.device->press(Input::Start));
   w.clock.now += 1000;
   w.flash.failWrites = true;
   TEST_ASSERT_FALSE(w.device->press(Input::Stop));
-  TEST_ASSERT_EQUAL(1, w.device->log("toasted-7").size());
+  TEST_ASSERT_EQUAL(1, w.device->log("pinelands-7").size());
   TEST_ASSERT_EQUAL(0, w.device->queue().size());
   TEST_ASSERT_EQUAL(0, w.broker.on(w.t.result).size());
 
@@ -239,7 +239,7 @@ void test_failed_flash_write_does_not_ack_a_programme_or_publish_a_result() {
   TEST_ASSERT_TRUE(w.device->press(Input::Stop));
   TEST_ASSERT_EQUAL(1, w.device->queue().size());
   TEST_ASSERT_EQUAL(1, w.broker.on(w.t.result).size());
-  TEST_ASSERT_TRUE(w.flash.files[DeviceCore::kStateKey].find("toasted-7") != std::string::npos);
+  TEST_ASSERT_TRUE(w.flash.files[DeviceCore::kStateKey].find("pinelands-7") != std::string::npos);
 }
 
 void test_plus_10s_after_stop_sends_a_new_result_with_the_next_seq() {
