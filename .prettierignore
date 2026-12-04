@@ -8,3 +8,4 @@ package-lock.json
 hardware
 *.md
 fixtures
+firmware
