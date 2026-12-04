@@ -10,8 +10,8 @@ const directive = (name: string): string[] =>
     ?.slice(1) ?? []
 
 describe("Content-Security-Policy for the device link", () => {
-  it("lets the page reach the HiveMQ broker over secure WebSocket, and nothing else outside the site", () => {
-    expect(directive("connect-src")).toEqual(["'self'", "wss://*.hivemq.cloud:8884"])
+  it("lets the page reach the EMQX or HiveMQ broker over secure WebSocket, and nothing else outside the site", () => {
+    expect(directive("connect-src")).toEqual(["'self'", "wss://*.emqxsl.com:8084", "wss://*.hivemq.cloud:8884"])
   })
 
   it("keeps every other source on the site's own origin", () => {

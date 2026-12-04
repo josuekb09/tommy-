@@ -36,6 +36,9 @@ test("QR pairing → + Guest reaches the meeting → Amber hint → results by Q
   await site.getByRole("button", { name: "Add to Prepared speeches" }).click()
   await site.getByRole("dialog").getByLabel("Name").fill("Ada Speaker")
   await site.getByRole("dialog").getByRole("button", { name: "Add to agenda" }).click()
+  // Saved before sending (otherwise the agenda can still look empty).
+  await expect(site.getByRole("dialog")).toHaveCount(0)
+  await expect(site.getByText("Ada Speaker").first()).toBeVisible()
   const tommy = site.getByRole("region", { name: "Tommy device" })
   // Plan B by cable only where Web Serial exists.
   const serial = await site.evaluate(() => "serial" in navigator)
@@ -103,4 +106,22 @@ test("Ready for tonight and rehearsal mode, without a programme", async ({ page:
   await device.getByRole("button", { name: "Stop" }).click()
   // Rehearsals are never sent to the site.
   await expect(device.locator(".sim-header")).not.toContainText("waiting for the site")
+})
+
+test("EMQX broker: the site connects on wss://<host>:8084/mqtt; an unknown broker is refused in words", async ({ page }) => {
+  const urls: string[] = []
+  // No real broker in tests: the WebSocket is intercepted and never reaches the network.
+  await page.routeWebSocket(/emqxsl\.com|hivemq\.cloud/, ws => void urls.push(ws.url()))
+  await page.goto("/#/device")
+  await page.getByLabel("MQTT broker (EMQX or HiveMQ Cloud)").check()
+  await page.getByLabel("Broker address").fill("broker.example.com")
+  await page.getByRole("button", { name: "Connect" }).click()
+  await expect(page.getByRole("alert")).toContainText("EMQX Cloud")
+
+  await page.getByLabel("Broker address").fill("wss://G17BCDBE.aka.eu-central-1.emqxsl.com:8084/mqtt")
+  await page.getByLabel("Username").fill("site")
+  await page.getByLabel("Password").fill("secret")
+  await page.getByRole("button", { name: "Connect" }).click()
+  await expect(page.getByLabel("Broker address")).toHaveValue("g17bcdbe.aka.eu-central-1.emqxsl.com")
+  await expect.poll(() => urls[0]).toBe("wss://g17bcdbe.aka.eu-central-1.emqxsl.com:8084/mqtt")
 })

@@ -20,7 +20,7 @@ Tommy helps the Timer at a Toastmasters meeting. It times each speaker, shows gr
   - Testing Library + jsdom for component tests (opt in per file with `// @vitest-environment jsdom`).
   - Playwright + axe for e2e tests.
 - ESLint (flat config, typescript-eslint, react-hooks) and Prettier.
-- Deploy: static `dist/` to Cloudflare Pages. Headers and CSP are in `public/_headers`. No third-party origins, except the MQTT broker used for the device link (`wss://*.hivemq.cloud:8884` in `connect-src`).
+- Deploy: static `dist/` to Cloudflare Pages. Headers and CSP are in `public/_headers`. No third-party origins, except the MQTT broker used for the device link: EMQX Cloud (`wss://*.emqxsl.com:8084`) or HiveMQ Cloud (`wss://*.hivemq.cloud:8884`) in `connect-src`; `brokerUrl` picks the port from the host.
 - Node 22 (`.nvmrc`). Dependencies are pinned to exact versions; do not use `latest`.
 
 ## Layout
