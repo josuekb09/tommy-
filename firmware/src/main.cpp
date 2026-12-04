@@ -14,10 +14,10 @@
 #include <utility>
 
 #include "board_config.h"
-#include "board_7c.h"
+#include "board/board_7c.h"
 #include "device_core.h"
-#include "display_7c.h"
-#include "esp_ports.h"
+#include "board/display_7c.h"
+#include "board/esp_ports.h"
 #include "io_link.h"
 #include "touch_ui.h"
 

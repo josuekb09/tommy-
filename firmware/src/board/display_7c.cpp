@@ -163,7 +163,6 @@ void Display7c::drawQueue() {
 }
 
 void Display7c::drawReady() {
-  auto& lcd = board_.lcd();
   if (!rear_.welcome.empty()) text(rear_.welcome, 28, 96, 2, kWhite);
   text(std::string("Broker: ") + rear_.status, 28, 152, 1, kMuted);
   text(std::string("TF card: ") + (tfCardOk_ ? "ready" : "not found") + " · internal storage: LittleFS", 28, 184, 1, kMuted);
