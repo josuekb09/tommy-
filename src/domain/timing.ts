@@ -57,4 +57,6 @@ export type TimedRecord = {
   signalReached: Signal
   /** Set when the record was converted from the version 1 database. */
   legacy?: boolean
+  /** Set when the time was recorded on a Tommy device: which one, and the result number it sent. */
+  device?: { id: string; seq: number }
 }

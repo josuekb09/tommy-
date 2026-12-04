@@ -41,6 +41,8 @@ import { peopleOf, PersonField, savePerson, type PersonChoice } from "../people"
 import { repo } from "../runtime"
 import { resolveTiming, TimingField, type TimingChoice } from "../timing-field"
 import { ReviewScreen, ScanSheet, type ScannedAgenda } from "./ScanReview"
+import { useDevice } from "../device"
+import { DeviceSendCard } from "../device-send"
 
 /** Only the three segment kinds the Timer actually tracks; other segments are hidden. */
 const timedSegmentKinds: SegmentKind[] = ["prepared_speeches", "evaluations", "table_topics"]
@@ -55,7 +57,20 @@ const pairedRoles: AgendaRole[] = ["Evaluator", "EvaluatorBrief"]
 type Data = AppData & { meeting: Meeting }
 type SheetState = { type: "add"; segmentId: string } | { type: "edit"; itemId: string } | { type: "new" } | { type: "template" } | { type: "scan" }
 
-export function MeetingScreen({ data, readOnly, open, notify }: { data: Data; readOnly: boolean; open: (itemId: string) => void; notify: Notify }) {
+export function MeetingScreen({
+  data,
+  readOnly,
+  open,
+  notify,
+  openDevice = () => {},
+}: {
+  data: Data
+  readOnly: boolean
+  open: (itemId: string) => void
+  notify: Notify
+  openDevice?: () => void
+}) {
+  const device = useDevice()
   const { meeting, records } = data
   const statusOf = (item: AgendaItem) => stateOf(records.find(record => record.agendaItemId === item.id)?.actions ?? []).status
   const [sheet, setSheet] = useState<SheetState>()
@@ -105,7 +120,9 @@ export function MeetingScreen({ data, readOnly, open, notify }: { data: Data; re
         cancel={() => setScan(undefined)}
         confirmed={message => {
           setScan(undefined)
-          notify(message)
+          // Once the agenda is confirmed, sending it to a paired Tommy is one tap away.
+          if (device.device && !readOnly) notify(message, { label: "Send to Tommy", onClick: device.send })
+          else notify(message)
         }}
       />
     )
@@ -196,6 +213,8 @@ export function MeetingScreen({ data, readOnly, open, notify }: { data: Data; re
             />
           ))}
       </div>
+
+      {!finished && <DeviceSendCard meetingId={meeting.id} disabled={viewOnly} openDevice={openDevice} />}
 
       {!finished && (
         <div className="meeting-actions">

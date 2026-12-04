@@ -2860,3 +2860,213 @@ html[data-theme="dark"] .review-row.flagged {
     top: 60px;
   }
 }
+
+/* ---- Tommy device: Meeting card, Device page, simulator ---- */
+.device-send {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.device-send p {
+  margin: 0;
+}
+.device-send [role="status"] {
+  font-weight: 600;
+}
+.device-send-failed [role="status"] {
+  color: var(--red);
+}
+.device-send-loaded [role="status"] {
+  color: var(--green);
+}
+.device-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.device-choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+.device-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.device-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.device-list li span {
+  display: grid;
+}
+.device-list small,
+.device-note {
+  color: var(--muted);
+}
+.device-screen .settings-card [role="alert"] {
+  margin: 0;
+  color: var(--red);
+}
+
+.sim-root {
+  min-height: 100vh;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+}
+.sim-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.4rem;
+}
+.sim-header p,
+.sim-empty {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+.sim-pair {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.sim-pair b {
+  font-size: 2.2rem;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+.sim-new-code {
+  margin-bottom: 12px;
+}
+.sim-layout {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .sim-layout {
+    grid-template-columns: minmax(240px, 1fr) 2fr 1.2fr;
+    align-items: start;
+  }
+}
+.sim-queue ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sim-queue button {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+}
+.sim-queue button[aria-pressed="true"] {
+  border: 2px solid var(--blue);
+}
+.sim-queue button span:first-child {
+  display: grid;
+}
+.sim-queue small {
+  color: var(--muted);
+}
+.sim-done {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.sim-timer {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.sim-timer p {
+  margin: 0;
+}
+.sim-timer [role="alert"] {
+  color: var(--red);
+}
+.sim-clock {
+  font-size: clamp(3rem, 12vw, 5.5rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.sim-word {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.sim-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--muted-surface);
+  overflow: hidden;
+}
+.sim-bar-fill {
+  height: 100%;
+  background: var(--text);
+  opacity: 0.35;
+}
+.sim-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  margin-left: -2px;
+}
+.sim-mark.green {
+  background: var(--green);
+}
+.sim-mark.amber {
+  background: var(--amber);
+}
+.sim-mark.red {
+  background: var(--red);
+}
+.sim-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  gap: 8px;
+}
+.sim-front {
+  min-height: 220px;
+  align-content: center;
+}
+.sim-front-word {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}

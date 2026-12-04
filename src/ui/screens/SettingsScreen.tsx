@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { Download, Moon, Plus, RotateCcw, Sun, Trash2, Upload } from "lucide-react"
+import { Cpu, Download, Moon, Plus, RotateCcw, Sun, Trash2, Upload } from "lucide-react"
 import type { Club, ClubRules, Meeting, ProfileCategory, ProfileDefinition } from "../../domain"
 import { builtInProfiles, definitionFromRange, formatClock, parseClock, profileLibrary } from "../../engine/profiles"
 import { profileFromRange } from "../../engine/range"
@@ -19,9 +19,9 @@ const categoryLabels: Record<ProfileCategory, string> = {
   custom: "Custom",
 }
 
-type Props = { data: AppData & { meeting: Meeting }; readOnly: boolean; notify: Notify }
+type Props = { data: AppData & { meeting: Meeting }; readOnly: boolean; notify: Notify; openDevice: () => void }
 
-export function SettingsScreen({ data, readOnly, notify }: Props) {
+export function SettingsScreen({ data, readOnly, notify, openDevice }: Props) {
   const { settings, rules, club, meeting } = data
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -71,6 +71,15 @@ export function SettingsScreen({ data, readOnly, notify }: Props) {
       </section>
 
       <MembersCard members={data.members} readOnly={readOnly} notify={notify} />
+
+      <section className="settings-card" aria-labelledby="device-heading">
+        <h2 id="device-heading">Tommy device</h2>
+        <p>Send the agenda to Tommy and get the times back.</p>
+        <button className="secondary-button" onClick={openDevice}>
+          <Cpu size={18} aria-hidden="true" />
+          Set up Tommy
+        </button>
+      </section>
 
       <section className="settings-card" aria-labelledby="rules-heading">
         <h2 id="rules-heading">Club timing rules</h2>

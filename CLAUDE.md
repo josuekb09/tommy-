@@ -20,7 +20,7 @@ Tommy helps the Timer at a Toastmasters meeting. It times each speaker, shows gr
   - Testing Library + jsdom for component tests (opt in per file with `// @vitest-environment jsdom`).
   - Playwright + axe for e2e tests.
 - ESLint (flat config, typescript-eslint, react-hooks) and Prettier.
-- Deploy: static `dist/` to Cloudflare Pages. Headers and CSP are in `public/_headers`. No third-party origins are allowed.
+- Deploy: static `dist/` to Cloudflare Pages. Headers and CSP are in `public/_headers`. No third-party origins, except the MQTT broker used for the device link (`wss://*.hivemq.cloud:8884` in `connect-src`).
 - Node 22 (`.nvmrc`). Dependencies are pinned to exact versions; do not use `latest`.
 
 ## Layout
@@ -45,6 +45,10 @@ src/engine/    pure logic: no React, no DOM, no storage. The clock is always inj
                fixes before confirming), wire.ts (API contract), samples.ts (test agendas)
 src/storage/   db.ts (Dexie schema, incl. the local-only importLog), repository.ts (the only code that touches IndexedDB),
                schema.ts (zod export format), export-import.ts, migrate-legacy.ts (v1 → v2, once)
+src/cloud/     mqtt.ts (dependency-free MQTT 3.1.1 over WebSocket), devices.ts (broker login + paired devices in
+               localStorage, 6-digit pairing, tokens, topics, command())
+src/device/    protocol.ts (device link v1: programme/event/result schemas, programmeFromMeeting, recordFromResult;
+               see docs/DEVICE_PROTOCOL.md)
 src/ui/        App.tsx (shell + hash routes), hooks.ts, components.tsx, runtime.ts (db, repo, clock),
                timers.ts (one engine timer per agenda item), signals.tsx (label, icon, pattern per signal),
                people.tsx (PersonField, MembersCard), timing-field.tsx (typed agenda time + live preview),
@@ -58,7 +62,7 @@ scripts/       check-secrets.mjs (fails the build if a key or provider call reac
                eval-agendas.test.ts (accuracy bench on local fixtures: npm run eval:agendas, not in npm test)
 test-vectors/  timing.json: shared timing scenarios, also run by the device firmware
 tests/e2e/     Playwright specs
-docs/          AUDIT.md, TIMING_SPEC.md (normative timing rules for app and firmware), SIGNAL_OUTPUT.md
+docs/          AUDIT.md, TIMING_SPEC.md (normative timing rules for app and firmware), SIGNAL_OUTPUT.md, DEVICE_PROTOCOL.md
 ```
 
 ## Key design rules

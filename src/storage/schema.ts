@@ -18,6 +18,8 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("offset"), at: z.number(), ms: z.number() }),
   z.object({ type: z.literal("edit"), at: z.number(), ms: z.number(), reason: z.string() }),
 ])
+/** Shared with the device protocol (src/device/protocol.ts), so both formats accept the same actions. */
+export { signal as signalSchema, action as timingActionSchema }
 const item = z.object({
   id: z.string(),
   order: z.number(),
@@ -69,6 +71,7 @@ const record = z.object({
   edits: z.array(z.object({ at: z.number(), fromMs: z.number(), toMs: z.number(), reason: z.string() })),
   signalReached: signal,
   legacy: z.boolean().optional(),
+  device: z.object({ id: z.string(), seq: z.number() }).optional(),
 })
 // Defaults let files saved before a rule existed still import.
 const rules = z.object({

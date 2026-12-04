@@ -32,3 +32,6 @@ fixtures/
 # real-member names from the fixtures and must stay local.
 .eval-cache/
 eval-results/
+
+# Reference code from a friend for the device link: local only, never committed
+_code-ami/

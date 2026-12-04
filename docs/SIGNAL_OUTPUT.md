@@ -43,7 +43,7 @@ Timer app (any screen)
 ## Adding the Tommy device or a cross-device room
 
 1. Implement `SignalOutput` over the transport. This is the extension point:
-   - Web Bluetooth, the device's own Wi-Fi page, or a WebSocket room. See `docs/DEVICE_PROTOCOL.md` (phase 14) for the message format.
+   - Web Bluetooth, the device's own Wi-Fi page, or a WebSocket room. See [DEVICE_PROTOCOL.md](DEVICE_PROTOCOL.md) for the message format.
    - Map `setSignal` to the LED ring and the screen, `setClock` to the screen clock, and `setSilent` to the amplifier and the vibration motor.
 2. Pass it to `useSpeakerFeed(data, selectedId, explanation, [deviceOutput])` in [src/ui/App.tsx](../src/ui/App.tsx).
 3. Test it the way [signal-output.test.ts](../src/engine/signal-output.test.ts) tests the fake device: feed snapshots to the publisher and assert the calls.

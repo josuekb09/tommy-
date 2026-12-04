@@ -39,7 +39,8 @@ test("a scanned agenda is checked row by row before it becomes the meeting", asy
   await page.getByRole("button", { name: "Rows" }).click()
 
   const useIt = page.getByRole("button", { name: "Use this agenda" })
-  await expect(useIt).toBeDisabled()
+  await expect(useIt).toBeDisabled()
+
   await page.getByLabel("Name for Speaker (Speaker 2) at 19:20").fill("Ben Byte")
   await page.getByLabel("Name for Speaker (Speaker 2) at 19:20").blur()
   await page.getByRole("button", { name: "Keep as read" }).click()
