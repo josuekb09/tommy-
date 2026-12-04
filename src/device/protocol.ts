@@ -217,3 +217,20 @@ export function recordFromResult(result: DeviceResult, profile: TimingProfile, o
   const record = buildRecord(result.itemId, result.meetingId, actions, profile)
   return { ok: true, record, agrees: record.elapsedMs === result.elapsedMs && record.signalReached === result.signalReached }
 }
+
+/** What the site did with a device result. Only saved and duplicate results are acknowledged with result_ack. */
+export type ImportOutcome =
+  { kind: "saved"; record: TimedRecord; agrees: boolean } | { kind: "duplicate" } | { kind: "conflict"; reason: string } | { kind: "rejected"; reason: string }
+
+export const shouldAcknowledge = (outcome: ImportOutcome) => outcome.kind === "saved" || outcome.kind === "duplicate"
+
+/**
+ * True when `longer` is `shorter` with more actions after it. Compared by
+ * action types, values and the gaps between them, so a log whose device
+ * clock was shifted differently on arrival still matches.
+ */
+export function extendsLog(shorter: TimingAction[], longer: TimingAction[]): boolean {
+  if (shorter.length > longer.length || !shorter.length) return shorter.length === 0
+  const shape = (log: TimingAction[], index: number) => ({ ...log[index], at: log[index].at - log[0].at })
+  return shorter.every((_, index) => JSON.stringify(shape(shorter, index)) === JSON.stringify(shape(longer, index)))
+}

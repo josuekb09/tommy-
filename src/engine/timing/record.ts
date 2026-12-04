@@ -106,7 +106,7 @@ export function buildRecord(
   meetingId: string,
   actions: TimingAction[],
   profile: TimingProfile,
-  extra: Pick<TimedRecord, "legacy"> = {},
+  extra: Pick<TimedRecord, "legacy" | "device"> = {},
 ): TimedRecord {
   const state = stateOf(actions)
   const lastAt = actions.length ? actions[actions.length - 1].at : 0
@@ -123,7 +123,8 @@ export function buildRecord(
     offsetsMs: state.offsetsMs,
     edits: state.edits,
     signalReached,
-    ...extra,
+    ...(extra.legacy !== undefined && { legacy: extra.legacy }),
+    ...(extra.device && { device: extra.device }),
   }
 }
 
@@ -139,5 +140,5 @@ export function appendAction(
 ): TimedRecord | undefined {
   const actions = record?.actions ?? []
   if (!applyAction(replay(actions), action)) return undefined
-  return buildRecord(ids.agendaItemId, ids.meetingId, [...actions, action], profile, { legacy: record?.legacy })
+  return buildRecord(ids.agendaItemId, ids.meetingId, [...actions, action], profile, { legacy: record?.legacy, device: record?.device })
 }

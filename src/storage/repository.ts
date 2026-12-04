@@ -1,6 +1,7 @@
 import type { AgendaItem, AppSettings, Club, Guest, Meeting, Member, Segment, SegmentKind, TimedRecord, TimingAction, Template } from "../domain"
 import { appendAction } from "../engine/timing"
-import { insertItem, moveItem, moveSegment } from "../engine/agenda"
+import { insertItem, moveItem, moveSegment, personLabel } from "../engine/agenda"
+import { extendsLog, recordFromResult, type DeviceResult, type ImportOutcome } from "../device/protocol"
 import { defaultRules, definitionOf, resolveProfile, rulesOf } from "../engine/profiles"
 import { draftToSegments, type ImportDraft } from "../engine/import/build"
 import type { CorrectionSummary } from "../engine/import/review"
@@ -209,6 +210,40 @@ export function createRepository(db: TommyDB, options: { now?: () => number; ids
           if (meeting?.status === "draft") await db.meetings.put({ ...meeting, status: "live", updatedAt: now() })
         }
         return next
+      })
+    },
+    /**
+     * Saves a speech timed on a Tommy device, in one transaction, under the
+     * same rules as the site's own timer: the log must replay, and a time
+     * already recorded is never overwritten. The same device may only extend
+     * its own earlier log (e.g. +10 s after Stop). Repeats of a result (same
+     * device, same or older seq) are reported as duplicates so they can be
+     * acknowledged again.
+     */
+    async importDeviceResult(result: DeviceResult, deviceId: string, receivedAt: number): Promise<ImportOutcome> {
+      return db.transaction("rw", db.meetings, db.timedRecords, async (): Promise<ImportOutcome> => {
+        const meeting = await db.meetings.get(result.meetingId)
+        if (!meeting) return { kind: "rejected", reason: "Tommy sent a time for a meeting that is not on this site." }
+        const item = meeting.segments.flatMap(segment => segment.items).find(candidate => candidate.id === result.itemId)
+        if (!item) return { kind: "rejected", reason: "Tommy sent a time for someone who is no longer on the agenda." }
+        const existing = await db.timedRecords.get(result.itemId)
+        if (existing?.device?.id === deviceId && existing.device.seq >= result.seq) return { kind: "duplicate" }
+        const built = recordFromResult(result, item.timing, { receivedAt })
+        if (!built.ok) return { kind: "rejected", reason: `The time for ${personLabel(item)} from Tommy was not saved: ${built.reason}` }
+        if (existing && existing.status !== "idle") {
+          const sameDevice = existing.device?.id === deviceId
+          if (!sameDevice || !extendsLog(existing.actions, built.record.actions))
+            return {
+              kind: "conflict",
+              reason: sameDevice
+                ? `Tommy sent a different time for ${personLabel(item)}. The time already saved was kept.`
+                : `${personLabel(item)} already has a time recorded on this site. The time from Tommy was not saved, so nothing is overwritten.`,
+            }
+        }
+        const record: TimedRecord = { ...built.record, device: { id: deviceId, seq: result.seq } }
+        await db.timedRecords.put(record)
+        if (meeting.status === "draft") await db.meetings.put({ ...meeting, status: "live", updatedAt: now() })
+        return { kind: "saved", record, agrees: built.agrees }
       })
     },
   }

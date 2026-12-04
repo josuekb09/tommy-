@@ -74,6 +74,7 @@ A device can be paired with several browsers. Each one has its own token. `{ "cm
   4. `rev` and `meetingId`: if they equal the stored ones, nothing is reloaded, but `meeting_loaded` is sent again, because a reconnecting device re-receives the retained copy. If it is a lower rev for the same meeting, error `stale_rev`.
 - **While a speech is running, the device never swaps the programme.** It keeps the new one and applies it after Stop. Items already timed keep their recorded logs.
 - To withdraw a programme (unpair, or the meeting is deleted), the site publishes an empty retained payload on `tommy/<id>/meeting`.
+- **The retained copy lives only until the device has it.** As soon as the site receives `meeting_loaded` with the `meetingId` and `rev` it sent, it publishes an empty retained payload on `tommy/<id>/meeting`. The names and the token therefore stay on the broker only until the device connects. The pending `meetingId` and `rev` are kept in localStorage, so a `meeting_loaded` that arrives after the site was reloaded still clears it. A `meeting_loaded` for another rev clears nothing. The device ignores an empty payload on this topic: it keeps the programme stored in flash.
 
 ### Acknowledgement
 
@@ -138,4 +139,4 @@ Every message has `v: 1`. A new incompatible format gets `v: 2`, and each side r
 - **No password in the code.** The site's broker login is typed by the Timer and kept in localStorage. The firmware's broker credentials are in `firmware/include/secrets.h`, which git ignores; `secrets.example.h` is committed instead.
 - **Token per browser:** 128 random bits, required on every command and programme.
 - **Limits:** the token stops someone who only knows the device id, but anyone holding the broker login can read retained programmes, including the token and the names. **The broker login is the real boundary.** Give each club its own HiveMQ cluster or credentials, with topic permissions limited to `tommy/#`.
-- **Privacy:** member names cross the broker. Send only what the device shows: no phone numbers, emails or notes. Withdraw the retained programme after the meeting (empty retained payload).
+- **Privacy:** member names cross the broker. Send only what the device shows: no phone numbers, emails or notes. The site clears the retained programme as soon as the device confirms `meeting_loaded`; a programme still waiting for an offline device can be withdrawn with an empty retained payload.

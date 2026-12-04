@@ -71,6 +71,7 @@ const record = z.object({
   edits: z.array(z.object({ at: z.number(), fromMs: z.number(), toMs: z.number(), reason: z.string() })),
   signalReached: signal,
   legacy: z.boolean().optional(),
+  device: z.object({ id: z.string(), seq: z.number() }).optional(),
 })
 // Defaults let files saved before a rule existed still import.
 const rules = z.object({
