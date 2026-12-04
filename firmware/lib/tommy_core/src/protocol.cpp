@@ -345,7 +345,7 @@ std::string encodeResult(const DeviceResult& r) {
   return serialize(doc);
 }
 
-std::optional<DeviceResult> parseResult(const std::string& json) {
+std::optional<DeviceResult> parseDeviceResult(const std::string& json) {
   JsonDocument doc;
   if (deserializeJson(doc, json) != DeserializationError::Ok) return std::nullopt;
   DeviceResult r;

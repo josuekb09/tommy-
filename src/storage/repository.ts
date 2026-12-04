@@ -1,7 +1,8 @@
 import type { AgendaItem, AppSettings, Club, Guest, Meeting, Member, Segment, SegmentKind, TimedRecord, TimingAction, Template } from "../domain"
 import { appendAction } from "../engine/timing"
 import { insertItem, moveItem, moveSegment, personLabel } from "../engine/agenda"
-import { extendsLog, recordFromResult, type DeviceResult, type ImportOutcome } from "../device/protocol"
+import { extendsLog, recordFromResult, type AgendaEvent, type DeviceResult, type ImportOutcome } from "../device/protocol"
+import { applyAgendaEvent } from "../device/agenda-ops"
 import { defaultRules, definitionOf, resolveProfile, rulesOf } from "../engine/profiles"
 import { draftToSegments, type ImportDraft } from "../engine/import/build"
 import type { CorrectionSummary } from "../engine/import/review"
@@ -131,6 +132,21 @@ export function createRepository(db: TommyDB, options: { now?: () => number; ids
         return insertItem({ ...meeting, segments }, segments.find(segment => segment.kind === target)!.id, created, options.before)
       })
       return { ...created, order: (await findItem(meetingId, created.id))?.order ?? 0 }
+    },
+    /**
+     * Applies a change made on Tommy (skip, move, Table Topics guest) with the
+     * club's rules. False when it cannot apply (unknown meeting or item).
+     */
+    async applyDeviceAgenda(event: AgendaEvent): Promise<boolean> {
+      return db.transaction("rw", db.meetings, db.clubs, async () => {
+        const meeting = await db.meetings.get(event.meetingId)
+        if (!meeting) return false
+        const club = normalizeClub(meeting.clubId ? await db.clubs.get(meeting.clubId) : (await db.clubs.toArray())[0])
+        const next = applyAgendaEvent(meeting, event, { rules: club ? rulesOf(club) : defaultRules, clubProfiles: club?.profiles, newId: ids })
+        if (!next) return false
+        if (next !== meeting) await db.meetings.put({ ...next, updatedAt: now() })
+        return true
+      })
     },
     /** Moves an item within its segment. Recorded times are untouched. */
     moveItem: (meetingId: string, itemId: string, toIndex: number) => meetings.update(meetingId, meeting => moveItem(meeting, itemId, toIndex)),

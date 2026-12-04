@@ -106,7 +106,7 @@ struct DeviceResult {
 };
 std::string encodeResult(const DeviceResult& result);
 /** Reads back a result written by encodeResult (the device's own flash). */
-std::optional<DeviceResult> parseResult(const std::string& json);
+std::optional<DeviceResult> parseDeviceResult(const std::string& json);
 
 /** A change made on Tommy (DEVICE_PROTOCOL.md, "Agenda changes"). */
 struct AgendaOp {

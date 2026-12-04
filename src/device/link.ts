@@ -6,6 +6,7 @@ import {
   programmeFromMeeting,
   resultSchema,
   shouldAcknowledge,
+  type AgendaEvent,
   type DeviceEvent,
   type DeviceResult,
   type ImportOutcome,
@@ -30,7 +31,7 @@ export type DeviceStatus = "online" | "offline" | "unknown"
 
 export const ACK_TIMEOUT_MS = 10_000
 
-const errorText: Record<string, string> = {
+export const errorText: Record<string, string> = {
   bad_version: "Tommy needs a firmware update to read this programme.",
   bad_token: "Tommy does not recognise this browser any more. Pair it again on the Device page.",
   invalid: "Tommy could not read the programme.",
@@ -39,6 +40,7 @@ const errorText: Record<string, string> = {
 }
 
 type Ref = { meetingId: string; rev: number }
+type SendInput = { meeting: Meeting; rules: ClubRules; clubProfiles?: Record<string, ProfileDefinition>; title?: string }
 /** Kept across reloads, so a late meeting_loaded still clears the retained programme. */
 type Saved = { rev: number; loaded?: Ref; pending?: Ref }
 
@@ -52,6 +54,8 @@ export type LinkDeps = {
   importResult: (result: DeviceResult, deviceId: string, receivedAt: number) => Promise<ImportOutcome>
   /** Told about every result once it has been handled. */
   onResult?: (outcome: ImportOutcome, result: DeviceResult) => void
+  /** Applies a change made on Tommy (repo.meetings.applyDeviceAgenda in the app). True once applied. */
+  applyAgenda?: (event: AgendaEvent) => Promise<boolean>
   ackTimeoutMs?: number
 }
 
@@ -106,20 +110,38 @@ export class DeviceLink {
     return () => void this.listeners.delete(listener)
   }
 
-  /** Publishes the programme (retained) with the next rev and waits up to 10 s for meeting_loaded. */
-  sendMeeting(input: { meeting: Meeting; rules: ClubRules; clubProfiles?: Record<string, ProfileDefinition>; title?: string }): SendState {
-    const { router, device, store, now } = this.deps
+  /** The programme JSON with the next rev (the rev is kept), or why it cannot be sent. */
+  prepare(input: SendInput): { ok: true; json: string; meetingId: string; rev: number } | { ok: false; reason: string } {
+    const { device, store, now } = this.deps
     const rev = this.saved().rev + 1
-    const meetingId = input.meeting.id
     const programme = programmeFromMeeting(input.meeting, input.rules, rev, {
       token: device.token,
       sentAt: now(),
       clubProfiles: input.clubProfiles,
       title: input.title,
     })
-    if (!programme.items.length) return this.set({ kind: "failed", reason: "Nothing on this agenda is timed yet, so there is nothing to send." })
+    if (!programme.items.length) return { ok: false, reason: "Nothing on this agenda is timed yet, so there is nothing to send." }
     const encoded = encodeProgramme(programme)
-    if (!encoded.ok) return this.set({ kind: "failed", reason: encoded.reason })
+    if (!encoded.ok) return encoded
+    store.setItem(this.key(), JSON.stringify({ ...this.saved(), rev } satisfies Saved))
+    return { ok: true, json: encoded.json, meetingId: input.meeting.id, rev }
+  }
+
+  /** Sent by cable (Web Serial) instead of the broker: the outcome, in the same words as for the broker. */
+  cableOutcome(outcome: { ok: true; meetingId: string; rev: number } | { ok: false; reason: string; meetingId?: string; rev?: number }): SendState {
+    if (!outcome.ok) return this.set({ kind: "failed", reason: outcome.reason, meetingId: outcome.meetingId, rev: outcome.rev })
+    const loaded = { meetingId: outcome.meetingId, rev: outcome.rev }
+    this.deps.store.setItem(this.key(), JSON.stringify({ ...this.saved(), loaded } satisfies Saved))
+    return this.set({ kind: "loaded", ...loaded })
+  }
+
+  /** Publishes the programme (retained) with the next rev and waits up to 10 s for meeting_loaded. */
+  sendMeeting(input: SendInput): SendState {
+    const { router, store } = this.deps
+    const prepared = this.prepare(input)
+    if (!prepared.ok) return this.set({ kind: "failed", reason: prepared.reason })
+    const { meetingId, rev } = prepared
+    const encoded = prepared
     if (router.status !== "connected" || !router.publish(this.topics.meeting, encoded.json, true))
       return this.set({ kind: "failed", reason: "Not connected to the broker. Check the connection on the Device page." })
     this.inFlight = { meetingId, rev }
@@ -159,6 +181,7 @@ export class DeviceLink {
     } catch {
       return
     }
+    if (event.ev === "agenda") return void this.onAgenda(event)
     const flight = this.inFlight
     if (!flight) return
     if (event.ev === "meeting_loaded" && event.meetingId === flight.meetingId && event.rev === flight.rev) {
@@ -172,6 +195,14 @@ export class DeviceLink {
       this.settle(flight, false)
       this.set({ kind: "failed", ...flight, reason: errorText[event.code] ?? `Tommy refused the programme (${event.code}).` })
     }
+  }
+
+  /** A change made on Tommy: applied to the meeting, then acknowledged so Tommy stops resending it. */
+  private async onAgenda(event: AgendaEvent) {
+    const { applyAgenda, router, device } = this.deps
+    if (!applyAgenda || !(await applyAgenda(event))) return
+    router.publish(this.topics.cmd, command(device.token, "agenda_ack", { meetingId: event.meetingId, seq: event.seq }))
+    this.changed()
   }
 
   private async onResult(payload: Uint8Array) {
@@ -217,6 +248,15 @@ export class DeviceLink {
       return { rev: 0 }
     }
   }
+}
+
+/**
+ * Tommy's connection light in words (DEVICE_PROTOCOL.md, "Connection lights"):
+ * the same state the LED ring shows before the meeting.
+ */
+export function lightText(deviceStatus: DeviceStatus, state: SendState): string | undefined {
+  if (deviceStatus !== "online") return undefined
+  return state.kind === "loaded" ? "Programme received (white light on Tommy)" : "Tommy is waiting for the programme (blue light)"
 }
 
 /** The send state in the words the Meeting screen shows. */

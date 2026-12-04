@@ -6,16 +6,20 @@ import { normalizeClub } from "../storage/repository"
 import { elapsedAt, stateOf } from "../engine/timing"
 import { clock, db, repo } from "./runtime"
 
-export type Route = "meeting" | "timer" | "report" | "settings" | "speaker" | "zoom" | "print" | "device" | "simulator"
+export type Route = "meeting" | "timer" | "report" | "settings" | "speaker" | "zoom" | "print" | "device" | "simulator" | "pair" | "import"
 
 /** Shows a toast. An optional action is a button inside the toast (e.g. Undo) that extends the dwell time. */
 export type Notify = (message: string, action?: { label: string; onClick: () => void }) => void
-const routes: Route[] = ["meeting", "timer", "report", "settings", "speaker", "zoom", "print", "device", "simulator"]
+const routes: Route[] = ["meeting", "timer", "report", "settings", "speaker", "zoom", "print", "device", "simulator", "pair", "import"]
 
+/** "#/pair?code=…" → "pair". The query belongs to the route (QR links from Tommy). */
 const readRoute = (): Route => {
-  const hash = window.location.hash.replace(/^#\/?/, "") as Route
+  const hash = window.location.hash.replace(/^#\/?/, "").split("?")[0] as Route
   return routes.includes(hash) ? hash : "timer"
 }
+
+/** The query of the current hash route, e.g. code and id of "#/pair?code=482913&id=tommy-01". */
+export const routeQuery = () => new URLSearchParams(window.location.hash.split("?")[1] ?? "")
 
 /** Hash routing keeps the browser back button working without a router dependency. */
 export function useRoute(): [Route, (route: Route) => void] {

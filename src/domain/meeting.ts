@@ -49,6 +49,8 @@ export type AgendaItem = {
   plannedStart?: string
   /** A short note kept from the agenda, e.g. a home-club tag "(CT TM)". */
   note?: string
+  /** Passed over on Tommy during the meeting (absent speaker): never timed, the report says why. */
+  skipped?: true
 }
 
 /** Whether the Timer times this item. */

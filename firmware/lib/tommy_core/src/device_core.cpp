@@ -549,7 +549,7 @@ void DeviceCore::load() {
       for (JsonVariantConst o : doc["outbox"].as<JsonArrayConst>())
         if (const std::optional<AgendaOp> op = parseAgendaEvent(o | "")) outbox_.push_back(*op);
       for (JsonVariantConst r : doc["last"].as<JsonArrayConst>())
-        if (const std::optional<DeviceResult> result = parseResult(r | "")) last_[result->itemId] = *result;
+        if (const std::optional<DeviceResult> result = parseDeviceResult(r | "")) last_[result->itemId] = *result;
       if (const std::optional<RehearsalPreset> preset = parsePreset(doc["rehearsal"] | "")) {
         rehearsal_ = preset;
         rehearsalItems_ = {rehearsalItem(*preset)};
