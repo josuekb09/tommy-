@@ -175,6 +175,63 @@ class FakeSignalOutput : public SignalOutput {
   }
 };
 
+class FakeLights : public StatusLights {
+ public:
+  std::vector<ConnectionLight> lights;  // every change, in order
+  std::vector<std::optional<Signal>> tests;
+  void setConnectionLight(ConnectionLight light) override { lights.push_back(light); }
+  void showTest(std::optional<Signal> colour) override { tests.push_back(colour); }
+  ConnectionLight current() const { return lights.empty() ? ConnectionLight::Off : lights.back(); }
+};
+
+class FakeHaptics : public Haptics {
+ public:
+  std::vector<uint16_t> pulses;
+  void pulse(uint16_t ms) override { pulses.push_back(ms); }
+};
+
+class FakeBattery : public Battery {
+ public:
+  std::optional<int> level = 87;
+  std::optional<int> percent() override { return level; }
+};
+
+/** Networks "in range" are set by the test; join succeeds when the password matches. */
+class FakeWifiRadio : public WifiRadio {
+ public:
+  struct Network {
+    std::string ssid, password;
+    int rssi;
+  };
+  std::vector<Network> inRange;
+  std::vector<std::string> joins;  // every attempt
+  std::optional<std::string> accessPoint;
+  std::string joined;
+  std::vector<Seen> scan() override {
+    std::vector<Seen> seen;
+    for (const Network& n : inRange) seen.push_back({n.ssid, n.rssi});
+    return seen;
+  }
+  bool join(const std::string& ssid, const std::string& password) override {
+    joins.push_back(ssid);
+    for (const Network& n : inRange)
+      if (n.ssid == ssid && n.password == password) {
+        joined = ssid;
+        return true;
+      }
+    joined.clear();
+    return false;
+  }
+  bool connected() const override { return !joined.empty(); }
+  int rssi() const override {
+    for (const Network& n : inRange)
+      if (n.ssid == joined) return n.rssi;
+    return 0;
+  }
+  void startAccessPoint(const std::string& name) override { accessPoint = name; }
+  void stopAccessPoint() override { accessPoint.reset(); }
+};
+
 class FakeDisplay : public Display {
  public:
   RearView rear;

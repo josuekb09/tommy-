@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "timing.h"
 
@@ -102,6 +103,48 @@ inline Displayed displayAt(Signal signal, const SignalDetails& details, const Cl
   return Displayed{clock.running && details.profile ? signalAt(elapsed, *details.profile) : signal, elapsed};
 }
 
+/** The connection light on the LED ring, before the meeting only: never during a speech (PHASE 4, point 4). */
+enum class ConnectionLight { Off, Waiting /* blue breathing */, Received /* one white turn */ };
+
+/** The LED ring outside speeches: connection light, and the LED test of "Ready for tonight". */
+class StatusLights {
+ public:
+  virtual ~StatusLights() = default;
+  virtual void setConnectionLight(ConnectionLight light) = 0;
+  /** Shows one signal colour for the LED test; nullopt ends the test. */
+  virtual void showTest(std::optional<Signal> colour) = 0;
+};
+
+/** A gentle vibration for the Timer at each signal change (only if board_config.h has a vibrator). */
+class Haptics {
+ public:
+  virtual ~Haptics() = default;
+  virtual void pulse(uint16_t ms) = 0;
+};
+
+class Battery {
+ public:
+  virtual ~Battery() = default;
+  /** 0..100, or nullopt on mains power / unknown. */
+  virtual std::optional<int> percent() = 0;
+};
+
+/** The Wi-Fi chip: scan, join, and the "Tommy-Setup" access point of the setup portal. */
+class WifiRadio {
+ public:
+  struct Seen {
+    std::string ssid;
+    int rssi;
+  };
+  virtual ~WifiRadio() = default;
+  virtual std::vector<Seen> scan() = 0;
+  virtual bool join(const std::string& ssid, const std::string& password) = 0;
+  virtual bool connected() const = 0;
+  virtual int rssi() const = 0;
+  virtual void startAccessPoint(const std::string& name) = 0;
+  virtual void stopAccessPoint() = 0;
+};
+
 /** The rear touchscreen: everything the Timer sees and touches. */
 struct RearView {
   std::string title;      // programme title, or "No programme"
@@ -115,6 +158,11 @@ struct RearView {
   Status timerStatus = Status::Idle;
   size_t queued = 0;      // results waiting for result_ack
   bool pendingProgramme = false;
+  std::string welcome;    // "Good evening · Pinelands · 3 speakers · Ready" (programme loaded, nothing timed yet)
+  std::string hint;       // "Amber in 0:20": Timer's screen only, never the front
+  std::string pairLink;   // shown as a QR code next to the 6-digit code
+  std::vector<std::string> readyCheck;  // "Ready for tonight" lines while the check runs
+  bool rehearsal = false;
 };
 
 /** The front screen: what the speaker sees. Never a name in contest mode. */
@@ -171,13 +219,18 @@ inline const char* signalWord(Signal signal) {
   return "READY";
 }
 
-/** m:ss, floored to the second ("6:10"); h:mm:ss from one hour. */
+/** m:ss, floored to the second, minutes not capped ("6:10", "61:05"), as formatClock on the site. */
 inline std::string formatElapsed(int64_t ms) {
   if (ms < 0) ms = 0;
   const int64_t total = ms / 1000;
-  const int64_t h = total / 3600, m = (total / 60) % 60, s = total % 60;
-  const auto two = [](int64_t n) { return (n < 10 ? "0" : "") + std::to_string(n); };
-  return h ? std::to_string(h) + ":" + two(m) + ":" + two(s) : std::to_string(total / 60) + ":" + two(s);
+  const int64_t s = total % 60;
+  return std::to_string(total / 60) + ":" + (s < 10 ? "0" : "") + std::to_string(s);
+}
+
+/** "5:00 to 7:00", or "up to 2:00" for a red-only profile, as rangeLabel on the site. */
+inline std::string rangeLabel(const Profile& p) {
+  return p.redOnly ? "up to " + formatElapsed(int64_t{p.red} * 1000)
+                   : formatElapsed(int64_t{p.green} * 1000) + " to " + formatElapsed(int64_t{p.red} * 1000);
 }
 
 }  // namespace tommy

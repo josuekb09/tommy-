@@ -64,12 +64,13 @@ struct ProgrammeCheck {
 ProgrammeCheck parseProgramme(const std::string& payload, const std::vector<std::string>& tokens, bool checkToken = true);
 
 struct Command {
-  enum class Kind { Pair, Unpair, Ping, ResultAck, Unknown };
+  enum class Kind { Pair, Unpair, Ping, ResultAck, AgendaAck, Unknown };
   Kind kind = Kind::Unknown;
   std::string tok;
   // pair: val.code, val.token, val.name (absent or not a string: nullopt)
   std::optional<std::string> code, token, name;
-  // result_ack: val.meetingId, val.itemId, val.seq (absent or wrong type: nullopt, which matches nothing)
+  // result_ack: val.meetingId, val.itemId, val.seq; agenda_ack: val.meetingId, val.seq
+  // (absent or wrong type: nullopt, which matches nothing)
   std::optional<std::string> meetingId, itemId;
   std::optional<int64_t> seq;
 };
@@ -104,6 +105,20 @@ struct DeviceResult {
   bool epochClock = true;  // clock: "epoch" (SNTP time) or "device"
 };
 std::string encodeResult(const DeviceResult& result);
+/** Reads back a result written by encodeResult (the device's own flash). */
+std::optional<DeviceResult> parseResult(const std::string& json);
+
+/** A change made on Tommy (DEVICE_PROTOCOL.md, "Agenda changes"). */
+struct AgendaOp {
+  std::string op;  // "skip", "move", "guest"
+  std::string meetingId;
+  int64_t seq = 0;
+  std::string itemId;
+  std::string after;  // move: the item it now follows
+  std::string name;   // guest: "Guest 2"
+};
+std::string encodeAgendaEvent(const AgendaOp& op);
+std::optional<AgendaOp> parseAgendaEvent(const std::string& json);
 
 /** UTF-16 code units, as JavaScript (and zod's max length) count them. */
 size_t jsLength(const std::string& utf8);

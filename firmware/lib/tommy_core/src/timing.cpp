@@ -143,6 +143,25 @@ Result resultFor(int64_t elapsedMs, const Profile& p, WithinRule rule) {
 
 int signalRank(Signal signal) { return static_cast<int>(signal); }
 
+std::optional<NextSignal> nextSignal(int64_t elapsedMs, const Profile& p) {
+  const Signal current = signalAt(elapsedMs, p);
+  const int64_t limit = (int64_t{p.red} + p.graceSeconds) * 1000 + 1;
+  const int64_t red = int64_t{p.red} * 1000 + (p.redAtExceed ? 1 : 0);
+  std::vector<int64_t> candidates;
+  if (!p.redOnly) {
+    candidates.push_back(int64_t{p.green} * 1000);
+    candidates.push_back(int64_t{p.amber} * 1000);
+  }
+  candidates.push_back(red);
+  candidates.push_back(limit);
+  for (int64_t at : candidates) {
+    if (at <= elapsedMs) continue;
+    const Signal signal = signalAt(at, p);
+    if (signalRank(signal) > signalRank(current)) return NextSignal{signal, at - elapsedMs};
+  }
+  return std::nullopt;
+}
+
 namespace {
 
 /** Length in bytes of the JavaScript whitespace character at `i`, or 0. */

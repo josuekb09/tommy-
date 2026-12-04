@@ -383,7 +383,8 @@ void test_fake_storage_and_publisher() {
   publisher.update(s);
   TEST_ASSERT_EQUAL_STRING("setSilent", output.calls.back().method.c_str());
   TEST_ASSERT_EQUAL_STRING("6:10", formatElapsed(370999).c_str());
-  TEST_ASSERT_EQUAL_STRING("1:00:05", formatElapsed(3605000).c_str());
+  TEST_ASSERT_EQUAL_STRING("60:05", formatElapsed(3605000).c_str());
+  TEST_ASSERT_EQUAL_STRING("up to 3:00", rangeLabel(Profile{180, 180, 180, 30, false, std::nullopt, true}).c_str());
 }
 
 }  // namespace
