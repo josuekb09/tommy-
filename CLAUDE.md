@@ -61,6 +61,8 @@ functions/     Cloudflare Pages Functions: api/parse-agenda.ts (the only place t
 scripts/       check-secrets.mjs (fails the build if a key or provider call reaches dist/),
                eval-agendas.test.ts (accuracy bench on local fixtures: npm run eval:agendas, not in npm test)
 test-vectors/  timing.json: shared timing scenarios, also run by the device firmware
+firmware/      PlatformIO (esp32s3 + native): lib/tommy_core = C++ timing port, protocol, device logic, ports.h
+               (board interfaces) and fakes.h; `pio test -e native` runs the vectors and the protocol fixtures
 tests/e2e/     Playwright specs
 docs/          AUDIT.md, TIMING_SPEC.md (normative timing rules for app and firmware), SIGNAL_OUTPUT.md, DEVICE_PROTOCOL.md
 ```

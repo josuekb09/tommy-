@@ -27,6 +27,8 @@ dev-dist/
 # Wrangler local state
 .wrangler/
 fixtures/
+# Programmes generated from src/engine/import/samples.ts (already tracked) for the firmware tests.
+!firmware/test/fixtures/
 
 # Agenda scan accuracy bench: raw model responses and run reports contain
 # real-member names from the fixtures and must stay local.
