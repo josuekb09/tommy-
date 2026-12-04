@@ -217,14 +217,14 @@ void test_failed_flash_write_does_not_ack_a_programme_or_publish_a_result() {
   w.loaded();
   const size_t eventsBefore = w.broker.on(w.t.event).size();
   w.flash.failWrites = true;
-  w.load("toasted", 2);
+  w.site.publish(w.t.meeting, pinelands(2), true);
   TEST_ASSERT_EQUAL_INT64(1, w.device->programme()->rev);
   TEST_ASSERT_EQUAL(eventsBefore, w.broker.on(w.t.event).size());
 
   w.flash.failWrites = false;
-  w.load("toasted", 2);  // retained delivery/retry persists the programme before acknowledging it
+  w.site.publish(w.t.meeting, pinelands(2), true);  // retained delivery/retry persists before acknowledging it
   TEST_ASSERT_EQUAL_INT64(2, w.device->programme()->rev);
-  TEST_ASSERT_TRUE(w.lastOn(w.t.event).find("\"rev\":2") != std::string::npos);
+  TEST_ASSERT_TRUE(w.lastEvent().find("\"rev\":2") != std::string::npos);
 
   w.device->select("toasted-7");
   TEST_ASSERT_TRUE(w.device->press(Input::Start));
