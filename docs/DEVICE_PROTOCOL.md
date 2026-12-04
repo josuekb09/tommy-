@@ -10,11 +10,11 @@ How the web app sends the meeting programme to the Tommy device (ESP32-S3, touch
 
 ## Transport
 
-MQTT 3.1.1 through a cloud broker (HiveMQ Cloud).
+MQTT 3.1.1 through a cloud broker: EMQX Cloud Serverless (current) or HiveMQ Cloud.
 
 | Side | Connection |
 |---|---|
-| Site | WebSocket `wss://<host>:8884/mqtt`, client in [src/cloud/mqtt.ts](../src/cloud/mqtt.ts) (no dependency) |
+| Site | WebSocket `wss://<host>:8084/mqtt` for EMQX (`*.emqxsl.com`), `:8884/mqtt` for HiveMQ (`brokerUrl`), client in [src/cloud/mqtt.ts](../src/cloud/mqtt.ts) (no dependency) |
 | Device | MQTT over TLS, port 8883 |
 
 All messages are UTF-8 JSON. QoS 0 is used everywhere: delivery is made reliable by retained messages, acknowledgements and retries, described below.
@@ -168,8 +168,8 @@ Every message has `v: 1`. A new incompatible format gets `v: 2`, and each side r
 
 ## Security
 
-- **TLS everywhere:** `wss://` port 8884 for the site, TLS port 8883 for the device. The CSP allows only `wss://*.hivemq.cloud:8884` besides the site itself.
+- **TLS everywhere:** `wss://` for the site (EMQX 8084, HiveMQ 8884), TLS port 8883 for the device, which checks the broker against the roots in `firmware/include/broker_ca.h` (never `setInsecure()`). The CSP allows only `wss://*.emqxsl.com:8084` and `wss://*.hivemq.cloud:8884` besides the site itself.
 - **No password in the code.** The site's broker login is typed by the Timer and kept in localStorage. The firmware's broker credentials are in `firmware/include/secrets.h`, which git ignores; `secrets.example.h` is committed instead.
 - **Token per browser:** 128 random bits, required on every command and programme.
-- **Limits:** the token stops someone who only knows the device id, but anyone holding the broker login can read retained programmes, including the token and the names. **The broker login is the real boundary.** Give each club its own HiveMQ cluster or credentials, with topic permissions limited to `tommy/#`.
+- **Limits:** the token stops someone who only knows the device id, but anyone holding the broker login can read retained programmes, including the token and the names. **The broker login is the real boundary.** Give each club its own broker or credentials (one login for the site, one for the device), with topic permissions limited to `tommy/#`.
 - **Privacy:** member names cross the broker. Send only what the device shows: no phone numbers, emails or notes. The site clears the retained programme as soon as the device confirms `meeting_loaded`; a programme still waiting for an offline device can be withdrawn with an empty retained payload.

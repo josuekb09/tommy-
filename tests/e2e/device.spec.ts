@@ -95,6 +95,9 @@ test("Tommy offline: the programme waits on the broker and loads when Tommy conn
   await site.getByRole("button", { name: "Add to Prepared speeches" }).click()
   await site.getByRole("dialog").getByLabel("Name").fill("Ada Speaker")
   await site.getByRole("dialog").getByRole("button", { name: "Add to agenda" }).click()
+  // Saved before sending (otherwise the agenda can still look empty).
+  await expect(site.getByRole("dialog")).toHaveCount(0)
+  await expect(site.getByText("Ada Speaker").first()).toBeVisible()
   await site.getByRole("button", { name: "Send to Tommy" }).click()
   const status = site.getByRole("region", { name: "Tommy device" }).getByRole("status")
   await expect(status).toHaveText("Tommy is offline: the programme is waiting and will load as soon as it connects", { timeout: 15_000 })

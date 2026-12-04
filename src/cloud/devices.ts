@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /**
- * Tommy devices reached through the MQTT broker (HiveMQ Cloud): pairing only.
+ * Tommy devices reached through the MQTT broker (EMQX Cloud Serverless or HiveMQ Cloud): pairing only.
  * The broker login and the paired devices are kept in this browser only (localStorage): nothing is
  * built into the website, so the public site never contains a password.
  * Protocol: docs/DEVICE_PROTOCOL.md.
@@ -48,7 +48,19 @@ export function cleanHost(input: string): string {
     .toLowerCase()
 }
 export const isValidHost = (host: string) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)
-export const brokerUrl = (config: BrokerConfig) => `wss://${config.host}:8884/mqtt`
+/**
+ * The brokers the site may reach (public/_headers, connect-src), with their secure WebSocket port:
+ * EMQX Cloud Serverless on 8084, HiveMQ Cloud on 8884. The device uses MQTT over TLS on 8883 for both.
+ */
+const brokerPorts: [suffix: string, port: number][] = [
+  [".emqxsl.com", 8084],
+  [".hivemq.cloud", 8884],
+]
+export const isSupportedBroker = (host: string) => brokerPorts.some(([suffix]) => host.endsWith(suffix))
+export function brokerUrl(config: BrokerConfig): string {
+  const port = brokerPorts.find(([suffix]) => config.host.endsWith(suffix))?.[1] ?? 8884
+  return `wss://${config.host}:${port}/mqtt`
+}
 
 export function loadBroker(): BrokerConfig | undefined {
   const parsed = brokerSchema.safeParse(read(BROKER_KEY))

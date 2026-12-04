@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Cpu, Link2, MonitorSmartphone, Trash2 } from "lucide-react"
-import { browserName, cleanHost, isValidHost, loadBroker, saveBroker } from "../../cloud/devices"
+import { browserName, cleanHost, isSupportedBroker, isValidHost, loadBroker, saveBroker } from "../../cloud/devices"
 import { pairWithDevice } from "../../device/pairing"
 import { connectionText, useDevice, type TransportChoice } from "../device"
 import type { Notify } from "../hooks"
@@ -37,7 +37,9 @@ export function DeviceScreen({
     setProblem("")
     if (choice === "broker") {
       const clean = cleanHost(host)
-      if (!isValidHost(clean)) return setProblem("Type the broker address, for example abc123.s1.eu.hivemq.cloud.")
+      if (!isValidHost(clean)) return setProblem("Type the broker address, for example abc123.eu-central-1.emqxsl.com.")
+      if (!isSupportedBroker(clean))
+        return setProblem("Tommy works with an EMQX Cloud (…emqxsl.com) or HiveMQ Cloud (…hivemq.cloud) broker. Copy the address from the broker's console.")
       saveBroker({ host: clean, username: username.trim(), password })
       setHost(clean)
     }
@@ -87,7 +89,7 @@ export function DeviceScreen({
           <legend>How the site reaches Tommy</legend>
           <label>
             <input type="radio" name="transport" checked={choice === "broker"} onChange={() => setChoice("broker")} disabled={readOnly} />
-            HiveMQ Cloud broker
+            MQTT broker (EMQX or HiveMQ Cloud)
           </label>
           <label>
             <input type="radio" name="transport" checked={choice === "local"} onChange={() => setChoice("local")} disabled={readOnly} />
@@ -101,7 +103,7 @@ export function DeviceScreen({
               <input
                 value={host}
                 onChange={event => setHost(event.target.value)}
-                placeholder="abc123.s1.eu.hivemq.cloud"
+                placeholder="abc123.eu-central-1.emqxsl.com"
                 autoComplete="off"
                 disabled={readOnly}
               />

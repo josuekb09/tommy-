@@ -2,7 +2,9 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import {
   browserName,
+  brokerUrl,
   cleanHost,
+  isSupportedBroker,
   command,
   isValidHost,
   loadBroker,
@@ -27,6 +29,18 @@ describe("cloud devices", () => {
     expect(isValidHost("abc.s1.eu.hivemq.cloud")).toBe(true)
     expect(isValidHost("not a host")).toBe(false)
     expect(isValidHost("localhost")).toBe(false)
+  })
+
+  it("picks the secure WebSocket port from the broker: EMQX 8084, HiveMQ 8884", () => {
+    const login = { username: "u", password: "p" }
+    expect(brokerUrl({ host: "g17bcdbe.aka.eu-central-1.emqxsl.com", ...login })).toBe("wss://g17bcdbe.aka.eu-central-1.emqxsl.com:8084/mqtt")
+    expect(brokerUrl({ host: "abc.s1.eu.hivemq.cloud", ...login })).toBe("wss://abc.s1.eu.hivemq.cloud:8884/mqtt")
+    expect(cleanHost("wss://G17BCDBE.aka.eu-central-1.emqxsl.com:8084/mqtt")).toBe("g17bcdbe.aka.eu-central-1.emqxsl.com")
+    expect(isSupportedBroker("g17bcdbe.aka.eu-central-1.emqxsl.com")).toBe(true)
+    expect(isSupportedBroker("abc.s1.eu.hivemq.cloud")).toBe(true)
+    // Any other broker is blocked by the CSP (public/_headers), so the page refuses it in words.
+    expect(isSupportedBroker("broker.example.com")).toBe(false)
+    expect(isSupportedBroker("emqxsl.com.evil.example")).toBe(false)
   })
 
   it("keeps the broker login and the devices in this browser only, and survives bad data", () => {
