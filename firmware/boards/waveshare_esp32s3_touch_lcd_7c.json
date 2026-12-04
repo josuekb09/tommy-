@@ -1,0 +1,30 @@
+{
+  "build": {
+    "arduino": {
+      "ldscript": "esp32s3_out.ld",
+      "partitions": "partitions_32mb.csv"
+    },
+    "core": "esp32",
+    "extra_flags": "-DARDUINO_WAVESHARE_ESP32_S3_TOUCH_LCD_7C",
+    "f_cpu": "240000000L",
+    "f_flash": "80000000L",
+    "flash_mode": "opi",
+    "mcu": "esp32s3",
+    "variant": "esp32s3"
+  },
+  "connectivity": ["wifi", "bluetooth"],
+  "debug": {
+    "openocd_target": "esp32s3.cfg"
+  },
+  "frameworks": ["arduino"],
+  "name": "Waveshare ESP32-S3-Touch-LCD-7C",
+  "upload": {
+    "flash_size": "32MB",
+    "maximum_ram_size": 327680,
+    "maximum_size": 5177344,
+    "require_upload_port": true,
+    "speed": 460800
+  },
+  "url": "https://www.waveshare.com/esp32-s3-touch-lcd-7c.htm",
+  "vendor": "Waveshare"
+}

@@ -1,6 +1,6 @@
 # Tommy firmware (ESP32-S3)
 
-PlatformIO project. The device times on its own with a C++ port of the site's timing engine, and talks to the site with [docs/DEVICE_PROTOCOL.md](../docs/DEVICE_PROTOCOL.md).
+PlatformIO projects for the Waveshare ESP32-S3-Touch-LCD-7C timer and its ESP32 DevKit V1 I/O board. The timer runs offline with a C++ port of the site's timing engine, persists the programme and action log in LittleFS, and talks to the site and I/O board with [docs/DEVICE_PROTOCOL.md](../docs/DEVICE_PROTOCOL.md).
 
 ## Layout
 
@@ -11,9 +11,14 @@ lib/tommy_core/src/   portable core: no Arduino, no hardware
   device_core.*       pairing, programme (never swapped during a speech), flash logs, result queue until result_ack
   ports.h             interfaces to the board: Clock, Storage, Network, SignalOutput, Display
   fakes.h             in-memory implementations of ports.h for the tests
-include/board_config.h   pins, all marked À CONFIRMER until the hardware engineer answers
+  io_link.*           I/O panel protocol, signal clock and radio/wire fallback
+  touch_ui.*          touchscreen navigation and actions
+include/board_config.h   Waveshare 7C panel, touch, expander and EXIO pin map
+src/board/            7C RGB panel/touch driver, MQTT/TLS, Wi-Fi portal, LittleFS, ESP-NOW
+src/main.cpp          device entry point and nonblocking timer/UI loop
+io-board/             ESP32 DevKit V1 firmware for the WS2812 panel, relays, sound and thermal protection
+BENCH.md              flash steps and physical verification checklist
 include/secrets.example.h copy to include/secrets.h (git-ignored)
-src/main.cpp          board entry point (drivers come in phase 3b)
 test/                 native tests (Unity)
   test_timing/        every scenario of test-vectors/timing.json
   test_protocol/      the programmes the site sends for the 3 fixture agendas, plus invalid cases
@@ -30,12 +35,15 @@ You need Python 3 (installed) and a host C++ compiler for the `native` tests:
 2. g++ for Windows, for `pio test -e native`: install MSYS2 (https://www.msys2.org), then in the MSYS2 UCRT64 shell
    `pacman -S mingw-w64-ucrt-x86_64-gcc`, and add `C:\msys64\ucrt64\bin` to the user PATH.
 
-## Commands (from `firmware/`)
+## Commands (from the repository root)
 
-```bash
-pio test -e native     # timing vectors, protocol, device logic: must pass 100 %
-pio run -e esp32s3     # build for the board
+```powershell
+pio test -d firmware -e native
+pio run -d firmware -e esp32s3
+pio run -d firmware/io-board -e esp32dev
 ```
+
+The build workflow runs the same three targets. Before the first device build, copy each `secrets.example.h` to `secrets.h` and set the Wi-Fi and broker credentials. Never commit either real secrets file. See [BENCH.md](BENCH.md) for wiring, upload commands and the checks that still need the physical boards.
 
 After a protocol change on the site, refresh the fixtures from the repo root:
 `UPDATE_FIRMWARE_FIXTURES=1 npx vitest run scripts/firmware-fixtures.test.ts`.

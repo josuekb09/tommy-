@@ -3,9 +3,9 @@
 // Copy this file to secrets.h (ignored by git) and fill it in.
 // Never commit secrets.h. See docs/DEVICE_PROTOCOL.md, "Security".
 
-// Wi-Fi of the meeting room. More networks can be added in phase 3b.
-#define TOMMY_WIFI_SSID "your-wifi"
-#define TOMMY_WIFI_PASSWORD "your-wifi-password"
+// Optional first network; the device can also save up to five from Tommy-Setup.
+#define TOMMY_WIFI_SSID ""
+#define TOMMY_WIFI_PASSWORD ""
 
 // EMQX Cloud Serverless: MQTT over TLS, port 8883, checked against include/broker_ca.h.
 // The device login is created in the EMQX console (Access Control > Authentication), separate from the site's.

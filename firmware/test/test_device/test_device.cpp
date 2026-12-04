@@ -212,6 +212,36 @@ void test_results_wait_in_flash_until_result_ack() {
   TEST_ASSERT_EQUAL(2, w.broker.on(w.t.result).size());  // acknowledged: not sent again
 }
 
+void test_failed_flash_write_does_not_ack_a_programme_or_publish_a_result() {
+  World w;
+  w.loaded();
+  const size_t eventsBefore = w.broker.on(w.t.event).size();
+  w.flash.failWrites = true;
+  w.site.publish(w.t.meeting, pinelands(2), true);
+  TEST_ASSERT_EQUAL_INT64(1, w.device->programme()->rev);
+  TEST_ASSERT_EQUAL(eventsBefore, w.broker.on(w.t.event).size());
+
+  w.flash.failWrites = false;
+  w.site.publish(w.t.meeting, pinelands(2), true);  // retained delivery/retry persists before acknowledging it
+  TEST_ASSERT_EQUAL_INT64(2, w.device->programme()->rev);
+  TEST_ASSERT_TRUE(w.lastEvent().find("\"rev\":2") != std::string::npos);
+
+  w.device->select("pinelands-7");
+  TEST_ASSERT_TRUE(w.device->press(Input::Start));
+  w.clock.now += 1000;
+  w.flash.failWrites = true;
+  TEST_ASSERT_FALSE(w.device->press(Input::Stop));
+  TEST_ASSERT_EQUAL(1, w.device->log("pinelands-7").size());
+  TEST_ASSERT_EQUAL(0, w.device->queue().size());
+  TEST_ASSERT_EQUAL(0, w.broker.on(w.t.result).size());
+
+  w.flash.failWrites = false;
+  TEST_ASSERT_TRUE(w.device->press(Input::Stop));
+  TEST_ASSERT_EQUAL(1, w.device->queue().size());
+  TEST_ASSERT_EQUAL(1, w.broker.on(w.t.result).size());
+  TEST_ASSERT_TRUE(w.flash.files[DeviceCore::kStateKey].find("pinelands-7") != std::string::npos);
+}
+
 void test_plus_10s_after_stop_sends_a_new_result_with_the_next_seq() {
   World w;
   w.loaded();
@@ -401,6 +431,7 @@ int main() {
   RUN_TEST(test_refused_programmes_say_why);
   RUN_TEST(test_never_swaps_the_programme_during_a_speech);
   RUN_TEST(test_results_wait_in_flash_until_result_ack);
+  RUN_TEST(test_failed_flash_write_does_not_ack_a_programme_or_publish_a_result);
   RUN_TEST(test_plus_10s_after_stop_sends_a_new_result_with_the_next_seq);
   RUN_TEST(test_without_sntp_results_use_the_device_clock);
   RUN_TEST(test_one_speech_at_a_time);
